@@ -26,21 +26,25 @@ export function createControlCenter(candidate:unknown,patch:PatchFunction,origin
  };
  const cleanupHeader=()=>{headerObserver?.disconnect();headerObserver=undefined;owner?.documentElement.removeAttribute('data-game-hub-center');headerStyle?.remove();headerStyle=undefined;};
  const emit=()=>listeners.forEach(fn=>fn());
+ let desktopMenuRequest:(()=>boolean)|undefined;
+ let desktopAppId:number|undefined;
+ let resumeDesktopGame:(()=>void)|undefined;
  let exitTransition:((restore:boolean)=>void)|undefined;
  const requestClose=(restore=true)=>{if(open&&exitTransition)exitTransition(restore);else close(restore);};
- const close=(restore=true)=>{cancelAnimationFrame(restoreFrame);if(!open){queueMicrotask(releaseHeader);return;}open=false;if(inGame){returningToGame=true;returnedAt=Date.now();}emit();queueMicrotask(releaseHeader);const previous=origin;origin=null;if(restore&&!inGame&&previous?.isConnected)restoreFrame=requestAnimationFrame(()=>{if(!open)focusControl(previous);});};
+ const close=(restore=true)=>{cancelAnimationFrame(restoreFrame);if(!open){queueMicrotask(releaseHeader);return;}open=false;desktopAppId=undefined;const resume=resumeDesktopGame;resumeDesktopGame=undefined;if(inGame){returningToGame=true;returnedAt=Date.now();}emit();queueMicrotask(releaseHeader);const previous=origin;origin=null;if(restore&&resume){resume();return;}if(restore&&!inGame&&previous?.isConnected)restoreFrame=requestAnimationFrame(()=>{if(!open)focusControl(previous);});};
  let activationFailed=false,lastAction='none',lastResult='none';
  const ensureActivation=()=>{if(disposed||!owner||!inGame||stopActivation)return;try{if(!overlay){activationFailed=true;return;}stopActivation=overlay.subscribe((pid,app,active,userInitiated)=>{if(userInitiated&&!active&&app===main?.params?.appid&&pid===main?.params?.browserInfo?.m_unPID)close(false);});activationFailed=false;}catch{activationFailed=true;}};
  const reason=(desktopHandoff=false):string=>{try{
   if(disposed)return 'disposed';if(!enabled())return 'disabled';if(!ready)return 'ui-not-mounted';
   if(!main||!owner||owner!==main.BrowserWindow.document)return 'window-unavailable';
   if(!main.BCanNavigate())return 'navigation-unavailable';if(main.IsAnyVRWindow?.())return 'vr-unsupported';
+  const gameHubRoute=/^\/game-hub(?:\/|$)/.test(main.LocationPathName)||(main.LocationPathName==='/library/home'&&!!owner.querySelector('.gh-home-module'));
   if(inGame){
    if(!overlay||activationFailed||!stopActivation)return 'overlay-activation-unavailable';
    if(!main.params?.appid)return 'overlay-app-context-unavailable';
    if(!main.CompositionStateStore?.AddMinimumCompositionStateRequest||!main.CompositionStateStore?.RemoveMinimumCompositionStateRequest)return 'overlay-composition-unavailable';
-   if(!/^\/(apprunning|appoverlay)(\/|$)/.test(main.LocationPathName))return 'overlay-route-unsupported';
-  }else if(!(desktopHandoff&&owner.hasFocus())&&(main.MainRunningAppID||main.LocationPathName==='/apprunning'))return 'game-running-in-main-window';
+   if(!gameHubRoute&&!/^\/(apprunning|appoverlay)(\/|$)/.test(main.LocationPathName))return 'overlay-route-unsupported';
+  }else if(!gameHubRoute&&!(desktopHandoff&&owner.hasFocus())&&(main.MainRunningAppID||main.LocationPathName==='/apprunning'))return 'game-running-in-main-window';
   if(!open&&main.GetShowingGlobalModal?.())return 'another-modal-active';if(main.MenuStore.m_cSuppressRequests)return 'steam-menu-suppressed';
   return 'ready';
  }catch{return 'steam-interface-unavailable';}};
@@ -68,6 +72,7 @@ export function createControlCenter(candidate:unknown,patch:PatchFunction,origin
      // GetQuickAccessTab is optional on older Steam clients.
      if(args[0]===2&&[999,3].includes(menu.GetQuickAccessTab?.()??-1)){close(false);return original;}
      if(args[0]!==1&&args[0]!==2){close(false);return original;}
+     if(!inGame&&desktopMenuRequest?.())return;
      if(!open&&!supported())return original;
      try{if(open)requestClose();else if(!show()){lastAction='native-menu-request';return original;}lastAction='native-menu-request';return;}catch{close(false);releaseComposition();return original;}
     });
@@ -95,7 +100,7 @@ export function createControlCenter(candidate:unknown,patch:PatchFunction,origin
  return {
   diagnostic,
   subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};},getSnapshot:()=>open,
-  get connected(){return !!handle;},get inGame(){return inGame;},get currentAppId(){return inGame?main?.params?.appid:undefined;},show,showDesktopFallback:()=>show(true),close,requestClose,native,
+  get connected(){return !!handle;},get inGame(){return inGame;},get currentAppId(){return inGame?main?.params?.appid:desktopAppId;},show,setDesktopMenuRequest(fn:(()=>boolean)|undefined){desktopMenuRequest=fn;},showDesktopFallback:(resume?:()=>void,appid?:number)=>{desktopAppId=appid;const shown=show(true);if(shown)resumeDesktopGame=resume;else desktopAppId=undefined;return shown;},close,requestClose,native,
   runNative<T>(run:()=>T):T{bypass++;try{return run();}finally{bypass--;}} ,
   setExitTransition(fn:(restore:boolean)=>void){exitTransition=fn;return()=>{if(exitTransition===fn)exitTransition=undefined;};},
   modalClosed(){if(!open)releaseComposition();},

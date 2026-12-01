@@ -21,23 +21,24 @@ for folder in ['py_modules','licenses','third_party','store-theme']:
 for folder in ['src','tests','integrations','.github','docs']:
  source += [p for p in (root/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts]
 source += [root/'preview'/n for n in ['controls.tsx','fixtures.ts','messages.ts','index.html','main.tsx','decky-stub.tsx']]
-source += [root/'scripts'/n for n in ['build-store.mjs','package-public.py','release-manifest.py','verify-platform-packages.py']]
+source += [root/'scripts'/n for n in ['build-store.mjs','package-public.py','release-manifest.py','verify-platform-packages.py','verify-compiled-platform.mjs','smoke-installed.py']]
 for label,files in [(label,runtime) for label in DISTRIBUTIONS]+[('source',source)]:
  dest=out/f'Game-Hub-{version}-{label}.zip'
  with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:
   if label!='source':
    target,channel=DISTRIBUTIONS[label]
    z.writestr('game-base-social/platform-target.json',json.dumps({'schema':1,'platform':target,'steamChannel':channel,'automaticInstall':False,'experimental':True}))
-  if label in DISTRIBUTIONS and channel=='linux':
+  if label in DISTRIBUTIONS and target=='linux-x86_64':
    for cue in ('achievement','message','system'):
     z.write(root/f'third_party/playhub-notifications/assets/sounds/playstation/{cue}.wav',f'game-base-social/dist/assets/notifications/{cue}.wav')
   for p in sorted(set(files)):
-   if label in DISTRIBUTIONS and channel=='linux' and p.parent.name=='helpers' and p.parent.parent.name=='playhub-notifications':continue
+   if label in DISTRIBUTIONS and target=='linux-x86_64' and p.parent.name=='helpers' and p.parent.parent.name=='playhub-notifications':continue
    if p.is_symlink():raise ValueError('Symlinks not distributed')
    data=p.read_bytes()
    if label!='source' and p==root/'dist/index.js':
     if b'__GAMEHUB_PACKAGE_TARGET__' not in data:raise ValueError('Missing frontend platform gate')
     data=data.replace(b'__GAMEHUB_PACKAGE_TARGET__',target.encode())
+    data=data.replace(b'__GAMEHUB_GAMING_BETA__',b'enabled' if channel=='beta' else b'disabled')
    if p.suffix in ('.ts','.tsx','.js','.mjs','.py','.json','.md','.html','.yml'):
     text=data.decode('utf-8-sig')
     if re.search(r'[A-Z]:[\\/]+Users[\\/]+[a-zA-Z0-9_.-]+',text):raise ValueError('Private path in '+str(p))

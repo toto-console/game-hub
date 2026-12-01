@@ -12,6 +12,44 @@ HLTB_CACHE_FILE = os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "home-hltb-cache.
 
 class Plugin:
     notices = None
+    gaming = None
+    guide_task = None
+    speaker_overlay = None
+
+    async def update_party_speakers(self, speakers, active=False):
+        from party_speakers import SpeakerOverlay
+        if self.speaker_overlay is None:
+            self.speaker_overlay = SpeakerOverlay(decky.DECKY_PLUGIN_RUNTIME_DIR)
+        await self.speaker_overlay.update(speakers, active)
+
+    def _gaming(self):
+        if self.gaming is None:
+            from gaming_mode import GamingMode
+            self.gaming = GamingMode(os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+        self.gaming.require_beta()
+        return self.gaming
+
+    async def gaming_action(self, action, value="", appid=""):
+        return await self._gaming().action(action, value, appid)
+
+    async def gaming_heartbeat(self, appid=""):
+        return await self._gaming().pulse(appid)
+
+    async def gaming_dashboard(self, monitor=False):
+        from gaming_mode_system import hardware, counters, windows_apps
+        service = self._gaming()
+        if service.hardware is None:
+            service.hardware = await asyncio.to_thread(hardware)
+        return {"hardware": service.hardware, "sample": counters() if monitor else {},
+                "apps": await asyncio.to_thread(windows_apps)}
+
+    async def gaming_app(self, operation, pid):
+        self._gaming()
+        if operation not in ("switch", "close") or type(pid) is not int or pid <= 0:
+            raise ValueError("Invalid application action")
+        from gaming_mode_system import windows_apps
+        return await asyncio.to_thread(windows_apps, operation, pid)
+
 
     async def ps5_notifications_ready(self):
         return bool(self.notices and self.notices.ready())
@@ -201,11 +239,30 @@ class Plugin:
 
     async def _main(self):
         self._require_platform()
+        from steamcord_companion import install_companion
+        try:
+            await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+        except (OSError, ValueError) as error:
+            decky.logger.warning(f"Steamcord companion installation failed: {error}")
         from gamehub_ps5_notifications import Notifications
         self.notices = Notifications(decky.DECKY_PLUGIN_RUNTIME_DIR, decky.logger)
+        if os.name == "nt":
+            from roblox_guide import WindowsGuide, watch_guide
+            try:
+                self.guide_task = asyncio.create_task(watch_guide(WindowsGuide(), decky.emit))
+            except (AttributeError, OSError) as error:
+                decky.logger.warning(f"Roblox Guide input unavailable: {error}")
         decky.logger.info("PS5 Dashboard loaded")
 
     async def _unload(self):
+        if self.speaker_overlay:
+            await self.speaker_overlay.close()
+        if self.guide_task:
+            self.guide_task.cancel()
+            await asyncio.gather(self.guide_task, return_exceptions=True)
+            self.guide_task = None
+        if self.gaming and self.gaming.token:
+            await self.gaming.action("restore")
         if self.notices:
             await self.notices.close()
         self._restore_display()

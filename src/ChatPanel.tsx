@@ -1,3 +1,6 @@
+import {ChatKeyboardInput} from './ChatKeyboardInput';
+import {LoadingSurface} from './LoadingSurface';
+import {ChatEmoticons} from './ChatEmoticons';
 import {T} from "./i18n";
 import {useProfileState,useProfileRef,useProfileFocus,returningFromProfile} from './profile-return';
 import {useMessageNavigation,type MessagePosition} from './message-navigation';
@@ -74,7 +77,7 @@ export function Messages({bridge,controls,initial,native,memory,onParty,onThread
 
     <Group className="gbs-conversation-actions" horizontal><Button className="gbs-button gbs-new-message" onClick={()=>{try{setFriends(bridge.readFriends().friends);setPicking(v=>!v);}catch{setError('Friends are unavailable.');}}}>{picking?'Recent messages':'+ New message'}</Button></Group>
 
-    <div className="gbs-connection" role="status">{inbox?(inbox.account==='fictional-preview'?'Fictional preview':inbox.connected?'Connected to Steam':'Steam is offline'):error||'Connecting to Steam…'}</div>
+    <div className="gbs-connection" role="status">{inbox?(inbox.account==='fictional-preview'?'Fictional preview':inbox.connected?'Connected to Steam':'Steam is offline'):error||<LoadingSurface label="Connecting to Steam" size="compact"/>}</div>
 
     <Group className="gbs-conversation-list">{picking?friends.map(f=><Button className="gbs-button gbs-conversation" key={f.id} onClick={()=>{try{const id=bridge.messages?.friend(f.id);if(id){setInbox(bridge.messages!.inbox());open(id);setPicking(false);}}catch{setError('This friend is unavailable. Try again after Steam reconnects.');}}}><ChatAvatar item={f}/><span><strong>{f.name}</strong><small>{f.state==='playing'?'In game':f.state}</small></span></Button>):inbox?.conversations.map(c=><Button className="gbs-button gbs-conversation" key={c.id} onClick={()=>open(c.id)}><ChatAvatar item={c}/><span><strong data-chat-id={c.id}>{c.name}</strong><small>{c.subtitle}</small></span>{c.unread>0&&<span className="gbs-unread" aria-label={`${c.unread} unread`}>{c.unread>99?'99+':c.unread}</span>}</Button>)}</Group>
 
@@ -101,8 +104,8 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
   const sendAction=useRef<()=>void>(()=>{});
   useEffect(()=>{
     const el=composer.current;if(!el)return;
-    let frame=requestAnimationFrame(()=>{if(!returningFromProfile()||!saved.history?.id)focusControl(el.querySelector('input'));});
-    const restore=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>focusControl(el.querySelector('input')));};
+    let frame=requestAnimationFrame(()=>{if(!returningFromProfile()||!saved.history?.id)focusControl(el.querySelector<HTMLElement>('.gh-chat-target[aria-disabled=false]'));});
+    const restore=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>focusControl(el.querySelector<HTMLElement>('.gh-chat-target[aria-disabled=false]')));};
     restoreComposer.current=restore;
     const unsubscribe=keyboard?.subscribe(open=>{if(!open)restore();});
     const handle=(e:Event)=>{
@@ -114,7 +117,7 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
       if(e.type==='submit'){e.preventDefault();e.stopImmediatePropagation();return;}
       if(keyboard?.visible())return;
       const button=(e as CustomEvent).detail?.button;const key=(e as KeyboardEvent).key;
-      const input=el.querySelector<HTMLInputElement>('input');const send=el.querySelector<HTMLElement>('.gbs-send');
+      const input=el.querySelector<HTMLElement>('.gh-chat-target');const send=el.querySelector<HTMLElement>('.gbs-send');
       const inInput=!!input&&(e.target===input||!!(e.target as HTMLElement)?.closest?.('.gbs-text-field'));
       const inSend=!!(e.target as HTMLElement)?.closest?.('.gbs-send');
       const target=(button===12||key==='ArrowRight')&&inInput?send:(button===11||key==='ArrowLeft')&&inSend?input:undefined;
@@ -125,7 +128,7 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
     return()=>{restoreComposer.current=()=>{};unsubscribe?.();cancelAnimationFrame(frame);for(const name of ['vgp_ondirection','vgp_onmenu','keydown','keyup','submit'])el.removeEventListener(name,handle,true);};
   },[keyboard]);
   const initialSendFocus=useRef(true);
-  useEffect(()=>{if(initialSendFocus.current&&returningFromProfile()&&saved.history?.id){if(thread?.canSend)initialSendFocus.current=false;return;}initialSendFocus.current=false;if(!sending&&thread?.canSend){const frame=requestAnimationFrame(()=>focusControl(composer.current?.querySelector('input')));return()=>cancelAnimationFrame(frame);}},[sending,thread?.canSend]);
+  useEffect(()=>{if(initialSendFocus.current&&returningFromProfile()&&saved.history?.id){if(thread?.canSend)initialSendFocus.current=false;return;}initialSendFocus.current=false;if(!sending&&thread?.canSend){const frame=requestAnimationFrame(()=>focusControl(composer.current?.querySelector<HTMLElement>('.gh-chat-target[aria-disabled=false]')));return()=>cancelAnimationFrame(frame);}},[sending,thread?.canSend]);
 
   const loadingOlder=useRef(false);
   const session=useRef<MessageSession|undefined>(undefined);const alive=useRef(true);const busy=useRef(false);const scroll=useRef<HTMLDivElement>(null);const pinned=useRef(!saved.history);const prepend=useRef<{height:number;top:number}|undefined>(undefined);
@@ -152,6 +155,16 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
 
   useLayoutEffect(()=>{const el=scroll.current;if(!el)return;if(prepend.current&&!loadingOlder.current){el.scrollTop=prepend.current.top+el.scrollHeight-prepend.current.height;prepend.current=undefined;}else if(!prepend.current&&pinned.current)el.scrollTop=el.scrollHeight;},[signature,loading]);
 
+  useEffect(()=>{
+    const el=scroll.current,latest=thread?.messages.at(-1);
+    if(!el||loading||!latest||el.ownerDocument.visibilityState==='hidden')return;
+    const box=el.getBoundingClientRect(),row=el.lastElementChild?.querySelector("[data-message-id]");
+    if(!row||box.height<=0)return;
+    const bounds=row.getBoundingClientRect();
+    if(bounds.bottom<=box.bottom+2&&bounds.bottom>box.top&&bounds.top<box.bottom){
+      session.current?.acknowledge?.(latest.time);
+    }
+  },[thread,loading]);
   const load=async(older=false)=>{if(loading||loadingOlder.current||!session.current)return;loadingOlder.current=true;setLoading(true);setError('');if(older&&scroll.current)prepend.current={height:scroll.current.scrollHeight,top:scroll.current.scrollTop};try{await session.current.load(older);if(alive.current)setThread(session.current.read());}catch{if(alive.current)setError('Could not load messages. Try again.');}finally{loadingOlder.current=false;if(alive.current)setLoading(false);}};
 
   const send=async()=>{if(busy.current||saved.pending||!draft.trim()||!session.current||!thread?.canSend)return;busy.current=true;saved.pending=true;saved.error='';setSending(true);setError('');const text=draft;try{await session.current.send(text);if(saved.text===text)saved.text='';if(alive.current){updateDraft(saved.text);pinned.current=true;setThread(session.current.read());}}catch(e){saved.error=e instanceof Error?e.message:'Message could not be delivered.';if(alive.current)setError(saved.error);}finally{busy.current=false;saved.pending=false;if(alive.current)setSending(false);}};
@@ -165,11 +178,11 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
 
       {thread?.more&&<Button className="gbs-button gbs-history-more" disabled={loading} onClick={()=>void load(true)}>Earlier messages</Button>}
 
-      {loading&&<p className="gbs-chat-status" role="status">Loading messages…</p>}
+      {loading&&<LoadingSurface size={thread?.messages.length?'compact':'panel'} label="Loading messages"/>}
 
       {!loading&&!thread?.messages.length&&!error&&<p className="gbs-chat-status">Start the conversation.</p>}
 
-      {thread?.messages.map((m,i)=>{const prev=thread.messages[i-1];return <div key={m.id}>{(!prev||date(prev.time)!==date(m.time))&&<div className="gbs-date-divider"><span>{date(m.time)}</span></div>}<article className="gbs-chat-message" data-self={m.self} data-system={m.state==='system'}><small>{m.self?'':m.author}</small><Message className="gbs-chat-bubble" tabIndex={0} data-message-id={m.id} aria-label={`${m.author}: ${m.text}`} >{m.text}</Message><time>{time(m.time)}{m.self&&m.state==='sending'?' · Sending…':m.state==='failed'?' · Not delivered':''}</time></article></div>;})}
+      {thread?.messages.map((m,i)=>{const prev=thread.messages[i-1];return <div key={m.id}>{(!prev||date(prev.time)!==date(m.time))&&<div className="gbs-date-divider"><span>{date(m.time)}</span></div>}<article className="gbs-chat-message" data-self={m.self} data-system={m.state==='system'}><small>{m.self?'':m.author}</small><Message className="gbs-chat-bubble" tabIndex={0} data-message-id={m.id} aria-label={`${m.author}: ${m.text}`} ><ChatEmoticons text={m.text}/></Message><time>{time(m.time)}{m.self&&m.state==='sending'?' · Sending…':m.state==='failed'?' · Not delivered':''}</time></article></div>;})}
 
     </History>
 
@@ -177,7 +190,7 @@ export function ConversationView({compact=false,presence,social,onParty,item,acc
 
     {error&&<div className="gbs-chat-error" role="alert">{error} {!sending&&<Button className="gbs-button" onClick={()=>void load()}>Reload</Button>}</div>}
 
-    <div ref={composer} className="gbs-composer-host"><Group className="gbs-composer" horizontal><Input value={draft} onConfirm={confirm} label={`Message ${item.name}`} placeholder="Enter a message" disabled={sending||!thread?.canSend} onChange={v=>setDraft(v.slice(0,4000))}/><Button className="gbs-button gbs-send" disabled={sending||!draft.trim()||!thread?.canSend} onClick={()=>void send()}>{sending?'Sending…':<T text="Send"/>}</Button></Group></div>
+    <div ref={composer} className="gbs-composer-host"><Group className="gbs-composer" horizontal><ChatKeyboardInput Target={Message} limit={4000} value={draft} label={`Message ${item.name}`} placeholder="Enter a message" disabled={sending||!thread?.canSend} onChange={v=>setDraft(v.slice(0,4000))}/><Button className="gbs-button gbs-send" disabled={sending||!draft.trim()||!thread?.canSend} onClick={()=>void send()}>{sending?'Sending…':<T text="Send"/>}</Button></Group></div>
 
   </section>;
 

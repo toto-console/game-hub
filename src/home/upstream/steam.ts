@@ -1,3 +1,4 @@
+import {resumeRunningGame} from '../../resume-running-game';
 import {gameOptionsCSS} from '../game-options-style';
 import {gameAction} from '../../game-action';
 import {openGameHubWeb} from '../../fullscreen-web';
@@ -104,6 +105,7 @@ export function openGameMenu(app: App, anchor?: EventTarget | null) {
   const item = (label: string, action: () => void, disabled = false) =>
     createElement(MenuItem, {key: label, disabled, onSelected: action}, label);
   const actions: ReturnType<typeof createElement>[] = [
+    item('Open game menu', () => openGameHubDetails(app)),
     createElement(MenuItem, {key: 'music', onSelected: () => openGameMusic(app.appid)},
       createElement('span', {className: 'gh-game-options-marker'}, createElement('style', null, gameOptionsCSS), 'Game Music')),
   ];
@@ -144,8 +146,7 @@ export async function launch(app: App) {
     openGameHubDetails(app);
     return;
   }
-  if (runningAppId() === app.appid) {
-    openDetails(app);
+  if (Router.RunningApps?.some(a=>Number(a.appid)===app.appid) && resumeRunningGame(document,app.appid)) {
     return;
   }
   try {

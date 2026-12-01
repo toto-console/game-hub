@@ -80,3 +80,21 @@ it('keeps a delivered Playhub notice while the menu is closed, merges the Steam 
  expect(f.store.getSnapshot().rows).toHaveLength(0);
  f.stop();f.store.dispose();
 });
+
+it('repairs previously delivered activity when its friend picture becomes available',()=>{
+ const f=fixture(),friend=f.friends[0];
+ const notify=(detail:Record<string,string>)=>window.dispatchEvent(new CustomEvent('game-hub:playhub-notice',{detail:{kind:'friend',...detail}}));
+ notify({id:'playing',title:'Test friend is now playing'});
+ expect(f.store.getSnapshot().rows[0].avatar).toBeUndefined();
+ friend.avatar='https://avatars.fastly.steamstatic.com/test_medium.jpg';
+ f.store.refresh();
+ expect(f.store.getSnapshot().rows[0].avatar).toBe(friend.avatar);
+ notify({id:'renamed',title:'Old display name is now playing',avatarOwner:friend.id});
+ expect(f.store.getSnapshot().rows.find(n=>n.id==='tray:renamed')?.avatar).toBe(friend.avatar);
+ f.friends.push({...friend,id:'76561197960265741'});
+ notify({id:'ambiguous',title:'Test friend is now playing'});
+ expect(f.store.getSnapshot().rows.find(n=>n.id==='tray:ambiguous')?.avatar).toBeUndefined();
+ notify({id:'cdn',title:'CDN',image:friend.avatar});
+ expect(f.store.getSnapshot().rows.find(n=>n.id==='tray:cdn')?.avatar).toBe(friend.avatar);
+ f.stop();f.store.dispose();
+});

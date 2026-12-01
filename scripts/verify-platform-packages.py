@@ -3,7 +3,8 @@ from pathlib import Path
 import hashlib,json,sys,zipfile,io,re
 root=Path.cwd();sys.path.insert(0,str(root/'py_modules'))
 from gamehub_updates import validate_package
-from package_platform import require_target
+from package_platform import host_target, require_target
+import subprocess,tempfile
 sys.path.insert(0,str(root/'py_modules'))
 from package_platform import DISTRIBUTIONS
 v=json.loads((root/'package.json').read_text())['version']
@@ -16,7 +17,8 @@ for label,(target,channel) in DISTRIBUTIONS.items():
  else:raise AssertionError('Wrong-platform package was accepted')
  with zipfile.ZipFile(io.BytesIO(data)) as z:
   assert json.loads(z.read('game-base-social/platform-target.json'))['steamChannel']==channel
-  if channel=='linux':
+  if target=='linux-x86_64':
+   assert not any('/playhub-notifications/helpers/' in n for n in z.namelist())
    for cue in ('achievement','message','system'):
     assert z.read(f'game-base-social/dist/assets/notifications/{cue}.wav')[:4]==b'RIFF'
   else:
@@ -30,4 +32,8 @@ for label,(target,channel) in DISTRIBUTIONS.items():
   assert json.loads(z.read('game-base-social/package.json'))['name']=='game-base-decky'
   assert json.loads(z.read('game-base-social/plugin.json'))['version']==v
   assert not any('settings/' in n or 'node_modules/' in n for n in z.namelist())
+  if target==host_target():
+   with tempfile.TemporaryDirectory() as temp:
+    z.extractall(temp)
+    subprocess.run([sys.executable,str(root/'scripts/smoke-installed.py'),temp],check=True)
  print(label+': identity, checksum, frontend gate and wrong-platform refusal passed')

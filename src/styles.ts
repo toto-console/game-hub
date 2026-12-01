@@ -292,6 +292,11 @@ export const css = `
 .gbs-root .gbs-party-row>span:nth-child(2){flex:1;min-width:0}.gbs-root .gbs-party-row strong{display:block;font-weight:400;font-size:18px}.gbs-root .gbs-party-row small{display:block;color:#a9afbb;margin-top:5px;font-size:13px}
 .gbs-root .gbs-party-avatar{display:inline-flex;width:48px;height:48px;flex:0 0 48px;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;background:#ffffff12}.gbs-root .gbs-party-avatar img{width:100%;height:100%;object-fit:cover}
 .gbs-root .gbs-party-actions{display:flex;flex-direction:column;gap:12px}.gbs-root .gbs-party-action{display:flex!important;align-items:center;gap:14px;font-weight:400!important;min-height:54px!important;text-align:left!important}
+.gbs-root [data-view=discord] .gbs-party-side{align-self:start;padding:10px;gap:4px;border-radius:20px;background:rgba(21,27,39,.94);border:1px solid #ffffff20}
+.gbs-root [data-view=discord] .gbs-party-side .gbs-button{display:flex!important;align-items:center;gap:14px;padding:13px 16px!important;border-radius:12px!important;border:1px solid transparent!important;background:transparent!important;text-align:left}
+.gbs-root [data-view=discord] .gbs-party-side .gbs-button svg{flex:none;font-size:1.2em}
+.gbs-root [data-view=discord] .gbs-party-side .gbs-button[aria-pressed=true]{background:#ffffff0e!important}
+.gbs-root [data-view=discord] .gbs-party-side .gbs-button:has(svg):is(:hover,:focus-visible,.gbs-focus,.gpfocus){background:#eef1f7!important;color:#171b22!important;outline:2px solid white;outline-offset:1px}
 .gbs-root .gbs-party-side{padding-top:22px;overflow:auto}.gbs-root .gbs-party-side .gbs-note{margin-top:28px;line-height:1.6}
 .gbs-root .gbs-party-count{color:#aeb4bf;margin:0 0 16px}.gbs-root .gbs-party-member{display:flex;flex-direction:column;gap:16px;max-width:720px}.gbs-root .gbs-party-member h2{font-weight:300;margin:0}
 .gbs-root .gbs-speaking{display:flex;padding:8px;border-radius:50%;opacity:.45;transition:opacity 140ms,background 140ms}.gbs-root .gbs-speaking[data-speaking=true]{opacity:1;background:#ffffff26}
@@ -301,7 +306,9 @@ export const css = `
 
 .gbs-root .gbs-picker-filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}.gbs-root .gbs-picker-filters .gbs-button{font-size:14px!important;padding:10px 14px!important}
 .gbs-root .gbs-party-row[aria-pressed=true]{background:#ffffff14!important;border-color:#ffffff75!important}
-.gbs-root .gbs-party-row:has(.gbs-speaking[data-speaking=true]) .gbs-party-avatar{box-shadow:0 0 0 2px #eeeeee;transition:box-shadow 140ms}
+.gbs-root .gbs-party-avatar[data-speaking]{box-shadow:0 0 0 2px transparent,0 0 8px transparent;transition:box-shadow 300ms ease-out 160ms}
+.gbs-root .gbs-party-avatar[data-speaking=true]{box-shadow:0 0 0 2px white,0 0 8px #ffffff65;transition:box-shadow 110ms ease-out}
+@media(prefers-reduced-motion:reduce){.gbs-root .gbs-party-avatar[data-speaking]{transition:none}}
 .gbs-root .gbs-party-card>.gbs-note{flex-shrink:0}.gbs-root .gbs-party-card>.gbs-text-field{flex:0 0 auto}
 .gbs-root .gbs-chat-sidebar{overflow-y:auto;min-height:0}
 

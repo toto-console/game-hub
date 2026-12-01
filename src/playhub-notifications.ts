@@ -11,7 +11,7 @@ export function deliveredNotice(value:unknown):HubNotice|undefined{
  const time=Date.now(),title=p.title.slice(0,140),detail=typeof p.body==='string'?p.body.slice(0,320):'';
  const steamId=typeof p.id==='string'&&/^[\w:-]{1,100}$/.test(p.id)?p.id:'';
  const image=safeNoticeArtwork(p.image);
- return {id:steamId?'tray:'+steamId:'playhub:'+time+':'+title,title,detail,kind:names[p.kind],source:'Playhub Notifications',time,unread:true,avatar:['friend','message','invite'].includes(p.kind)?image:undefined,artwork:image};
+ return {id:steamId?'tray:'+steamId:'playhub:'+time+':'+title,title,detail,kind:names[p.kind],source:'Playhub Notifications',time,unread:true,avatarOwner:typeof p.avatarOwner==='string'&&/^\d{17}$/.test(p.avatarOwner)?p.avatarOwner:undefined,avatar:['friend','message','invite'].includes(p.kind)?image:undefined,artwork:image};
 }
 export function playhubActive(){
  return Boolean((window as any).__playhubNotificationsHookOwner?.handlesSteamToasts?.());

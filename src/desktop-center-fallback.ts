@@ -1,6 +1,7 @@
-/** Use Steam's existing Guide-to-desktop handoff when Roblox has no overlay.
+/** Use Steam's existing Guide-to-desktop handoff when a supported shortcut has no overlay.
  * No controller polling, game hooks, process changes, or replacement windows.
  */
+export const supportsDesktopCenter=(name:string)=>/^(roblox|fortnite)$/i.test(name.trim());
 export function connectDesktopCenterFallback(view: Window, options: {
   enabled: () => boolean;
   running: () => Array<{appid: number|string; display_name: string}>;
@@ -16,7 +17,7 @@ export function connectDesktopCenterFallback(view: Window, options: {
     const token=++serial;pending=true;
     let timer: ReturnType<typeof setTimeout>|undefined;
     try {
-      const candidates=options.running().filter(a=>/^roblox$/i.test(a.display_name.trim())&&options.isShortcut(Number(a.appid)));
+      const candidates=options.running().filter(a=>supportsDesktopCenter(a.display_name)&&options.isShortcut(Number(a.appid)));
       if(candidates.length!==1)return;
       const id=Number(candidates[0].appid);
       const overlays=await Promise.race([options.overlays(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('Overlay lookup timed out')),1500);})]);

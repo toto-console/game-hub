@@ -1,3 +1,5 @@
+import {resumeRunningGame} from './resume-running-game';
+import {Router} from '@decky/ui';
 import {downloadSource,useDownloadTick} from './downloads-live';
 import {useEffect,useState} from 'react';
 import {gameAction,openGameDownloads} from './game-action';
@@ -5,7 +7,7 @@ import {type LibraryApp} from './library-data';
 import {launch,openDetails,openGameHubDetails,runningAppId} from './home/upstream/steam';
 import {Button} from './home/upstream/components';
 export function useGameAction(app:LibraryApp){
- const read=()=>gameAction(window as any,(window as any).appStore?.GetAppOverviewByAppID(app.appid)??app,runningAppId()===app.appid,downloadSource.getSnapshot());
+ const read=()=>gameAction(window as any,(window as any).appStore?.GetAppOverviewByAppID(app.appid)??app,Router.RunningApps?.some(a=>Number(a.appid)===app.appid)||runningAppId()===app.appid,downloadSource.getSnapshot());
  const [state,setState]=useState(read);
  useDownloadTick(()=>{const next=read();setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);},[app.appid]);
  return state;
@@ -14,14 +16,15 @@ export function GameAction({app,onFocus,playLabel}:{app:LibraryApp;onFocus?:()=>
  const state=useGameAction(app),[error,setError]=useState('');
  const activate=async(anchor:HTMLElement|null)=>{setError('');try{
   const host=window as any,current=host.appStore?.GetAppOverviewByAppID(app.appid)??app;
-  const now=gameAction(host,current,runningAppId()===app.appid);
+  const now=gameAction(host,current,Router.RunningApps?.some(a=>Number(a.appid)===app.appid)||runningAppId()===app.appid);
   if(now.kind==='downloads')openGameDownloads(app.appid,anchor as HTMLElement);
   else if(now.kind==='install'){
    if(!anchor?.closest('.gh-post-game'))openGameHubDetails(app);
    if(typeof host.SteamClient?.Installs?.OpenInstallWizard!=='function')throw Error('Steam install dialog is unavailable.');
    await host.SteamClient.Installs.OpenInstallWizard([app.appid], '0');
   }
-  else if(now.kind==='running'||now.kind==='details')openDetails(app);
+  else if(now.kind==='running'){if(!resumeRunningGame(anchor?.ownerDocument??document,app.appid))throw Error('Steam could not resume this game.');}
+  else if(now.kind==='details')openDetails(app);
   else await launch(current);
  }catch(e){setError(e instanceof Error?e.message:'Action unavailable.');}};
  const label=state.kind==='play'&&playLabel?playLabel:state.label;

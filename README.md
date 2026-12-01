@@ -1,12 +1,13 @@
-## Game Hub downloads · dev.107
+## Game Hub downloads · 0.13.0
 
 Choose the ZIP for your Steam installation. Install it with Decky’s **Install Plugin from ZIP** option.
 
-- [Windows · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.0-dev.107/Game-Hub-0.13.0-dev.107-Windows-Steam-Stable-x64.zip)
-- [Windows · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.0-dev.107/Game-Hub-0.13.0-dev.107-Windows-Steam-Beta-x64.zip)
-- [SteamOS / Bazzite · x86-64](https://github.com/toto-console/game-hub/releases/download/v0.13.0-dev.107/Game-Hub-0.13.0-dev.107-SteamOS-Bazzite-x64-EXPERIMENTAL.zip)
+- [Windows · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.0/Game-Hub-0.13.0-Windows-Steam-Stable-x64.zip)
+- [Windows · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.0/Game-Hub-0.13.0-Windows-Steam-Beta-x64.zip)
+- [SteamOS / Bazzite · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.0/Game-Hub-0.13.0-SteamOS-Bazzite-Steam-Stable-x64.zip)
+- [SteamOS / Bazzite · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.0/Game-Hub-0.13.0-SteamOS-Bazzite-Steam-Beta-x64.zip)
 
-All three include the same Home, Library, Store and Control Center. Windows displays PS5 notifications through its bundled overlay. SteamOS and Bazzite use Decky’s in-client popup and bundled sound cues. Display mode selection on Linux opens Steam display settings. Linux hardware verification is pending.
+All four include the same Home, Library, Store and Control Center. Windows displays PS5 notifications through its bundled overlay. SteamOS and Bazzite use Decky’s in-client popup and bundled sound cues. Display mode selection on Linux opens Steam display settings. Linux hardware verification is pending.
 
 Package-bound frontend and backend checks refuse activation on the wrong OS. Decky's manual ZIP installer may still copy an incompatible archive; reinstall the correct package to recover. Native Steam remains available. Windows-specific battery/storage integrations retain their OS guards; Linux uses the shared Linux paths, without Windows DLL calls.
 
@@ -28,7 +29,7 @@ Screenshot of the included browser preview, not a live Steam account. Home uses 
 
 ## Download
 
-Open [Releases](https://github.com/toto-console/game-hub/releases) and download **Game-Hub-0.13.0-dev.69-decky.zip** from the newest pre-release. The automatic GitHub “Source code” archives are **not installable plugins**. Compare the file's SHA-256 with `SHA256SUMS.txt` from the same release.
+Open [Releases](https://github.com/toto-console/game-hub/releases) and download the ZIP matching your operating system and Steam client channel. The automatic GitHub “Source code” archives are **not installable plugins**. Compare the file's SHA-256 with `SHA256SUMS.txt` from the same release.
 
 ## Platform status
 
@@ -44,7 +45,7 @@ Core backend paths use Decky's directory variables. Store/Friend Activity presen
 
 1. Use an existing working Windows Decky installation in Steam Big Picture. Windows loader forks/builds differ; this is not a universal Windows installer.
 2. Finish games, calls and downloads. Back up the existing `game-base-social` plugin folder and its Decky settings folder outside the plugin directory.
-3. In Decky Settings, enable its developer controls if needed, choose **Install Plugin from ZIP**, select the **-decky.zip** asset and review Decky's confirmation. Keep the package's `game-base-social/` directory intact.
+3. In Decky Settings, enable its developer controls if needed, choose **Install Plugin from ZIP**, select the matching platform ZIP and review Decky's confirmation. Keep the package's `game-base-social/` directory intact.
 4. Reload Game Hub through Decky. If the backend requires a restart, restart Steam only when idle. Open Game Hub settings and enable the Home integration if desired. Avoid running another Home replacement simultaneously.
 5. If your Windows Decky build does not support local ZIP installation, use that loader's documented installation procedure; do not run Linux shell installation commands on Windows.
 
@@ -73,9 +74,9 @@ Original code: MIT. Derived PS5 Dashboard code retains its upstream MIT notice; 
 
 ## Steam Deck / Bazzite loading failures
 
-Use the named **Game-Hub-VERSION-decky.zip** release asset, not GitHub's automatic **Source code (zip)** download. The automatic source download is not a built plugin. Older named `-source.zip` assets also lacked `dist/index.js`; from dev.47 onward the named source package includes the matching compiled interface as a safeguard.
+Use the named matching platform ZIP, not GitHub's automatic **Source code (zip)** download. The automatic source download is not a built plugin. Older named `-source.zip` assets also lacked `dist/index.js`; from dev.47 onward the named source package includes the matching compiled interface as a safeguard.
 
-“Failed to fetch dynamically imported module” means Decky could not load the plugin module; it does not by itself prove a SteamUI API mismatch. Confirm the installed plugin has `dist/index.js`, record Game Hub/Decky/Steam versions and the full failed URL, and inspect Decky's log for the corresponding request. Do not delete settings or reset Steam data. Reinstall the named `-decky.zip` through Decky and restart Steam when idle if the failed module remains cached. If it persists, submit the full error and versions. Linux is still experimental; see [device test checklist](docs/LINUX-TESTING.md).
+“Failed to fetch dynamically imported module” means Decky could not load the plugin module; it does not by itself prove a SteamUI API mismatch. Confirm the installed plugin has `dist/index.js`, record Game Hub/Decky/Steam versions and the full failed URL, and inspect Decky's log for the corresponding request. Do not delete settings or reset Steam data. Reinstall the matching platform ZIP through Decky and restart Steam when idle if the failed module remains cached. If it persists, submit the full error and versions. Linux is still experimental; see [device test checklist](docs/LINUX-TESTING.md).
 
 ## Decky Direct Updater
 

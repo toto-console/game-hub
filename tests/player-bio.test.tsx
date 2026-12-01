@@ -31,7 +31,7 @@ it('retries transient Steam failures and keeps an existing bio during an outage'
  read.mockResolvedValueOnce({status:'retry',retryAfter:15}).mockResolvedValueOnce({status:'ready',text:'Recovered bio'}).mockResolvedValue({status:'retry',retryAfter:60});
  const v=render(<PlayerBio id="76561198000000003"/>);
  await act(async()=>{visibility([{isIntersecting:true}]);await vi.advanceTimersByTimeAsync(250);});
- expect(v.getByText('Waiting for Steam… Retrying automatically.')).toBeTruthy();
+ expect(v.getByRole('status',{name:'Loading bio'})).toBeTruthy();
  await act(async()=>{await vi.advanceTimersByTimeAsync(15000);});expect(v.getByText('Recovered bio')).toBeTruthy();
  await act(async()=>{await vi.advanceTimersByTimeAsync(60000);});expect(v.getByText('Recovered bio')).toBeTruthy();
  v.unmount();expect(vi.getTimerCount()).toBe(0);

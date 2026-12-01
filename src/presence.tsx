@@ -20,6 +20,6 @@ export const presenceCSS=`
 #game-hub-control-center .gh-status-dot{display:block;width:.48vw;height:.48vw;min-width:5px;min-height:5px;border-radius:50%;background:#9198a4;border:1px solid #101825;box-sizing:content-box}
 #game-hub-control-center .gh-status-dot[data-presence=online]{background:#30d67a}#game-hub-control-center .gh-status-dot[data-presence=away]{background:#f4b54d}
 #game-hub-control-center .gh-status-dot[data-presence=unknown]{background:transparent;border-color:#a3adba}
-#game-hub-control-center .gh-friends-online{position:absolute;left:73%;top:22%;display:flex;align-items:center;gap:.15vw;font-size:clamp(9px,.63vw,16px);color:#fff;pointer-events:none;white-space:nowrap;z-index:5;line-height:1}
+#game-hub-control-center .gh-friends-online{position:absolute;left:calc(50% + .76vw);top:calc(50% + .61vw);display:flex;align-items:center;gap:.15vw;font-size:clamp(9px,.63vw,16px);color:#fff;pointer-events:none;white-space:nowrap;z-index:5;line-height:1}
 #game-hub-control-center .gh-profile-status{position:absolute;left:67%;top:67%;pointer-events:none;z-index:5}#game-hub-control-center .gh-profile-status .gh-status-dot{width:.65vw;height:.65vw;border-width:2px}
 `;

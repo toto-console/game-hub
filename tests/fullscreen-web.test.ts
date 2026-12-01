@@ -39,7 +39,7 @@ it('keeps the header hidden through owned profile transitions and releases on er
 
 it('covers the native profile until its layout is applied and fills the browser viewport',()=>{
  const x=setup(true,true);x.browser.URL=x.browser.DisplayURL='https://steamcommunity.com/id/example';x.begin();
- expect(document.getElementById('game-hub-profile-loading')).not.toBeNull();expect(document.documentElement.hasAttribute('data-gh-profile-fullscreen')).toBe(true);
+ expect(document.querySelector('#game-hub-profile-loading.gh-loading-surface[data-size=screen] .gh-loading-ring')).not.toBeNull();expect(document.documentElement.hasAttribute('data-gh-profile-fullscreen')).toBe(true);
  x.load();expect(document.getElementById('game-hub-profile-loading')).not.toBeNull();
  x.adapter.appearance('https://steamcommunity.com/id/different',true);expect(document.getElementById('game-hub-profile-loading')).not.toBeNull();
  x.adapter.appearance(x.browser.URL,true);expect(document.getElementById('game-hub-profile-loading')).toBeNull();expect(document.documentElement.hasAttribute('data-gh-profile-fullscreen')).toBe(true);
@@ -177,4 +177,19 @@ it('consumes the extra browser Back while the Store exit is waiting on the route
  expect(x.shellBack).toHaveBeenCalledOnce();
  expect(x.nativeBack).not.toHaveBeenCalled();
  x.route('/game-hub/home');
+});
+
+it('keeps one cover from selection through browser attachment and ignores stale profile readiness',()=>{
+ const x=setup(true,true),target='https://steamcommunity.com/id/newfriend';
+ x.browser.URL=x.browser.DisplayURL='https://steamcommunity.com/id/previous';
+ x.adapter.begin(target);
+ const cover=document.querySelector('#game-hub-profile-loading');
+ expect(cover).not.toBeNull();
+ x.route('/steamweb');x.emit('finished-request',x.browser.URL);
+ x.emit('message','GameHubProfileReady',x.browser.URL);
+ expect(document.querySelector('#game-hub-profile-loading')).toBe(cover);
+ x.browser.URL=x.browser.DisplayURL=target;x.load();
+ expect(document.querySelector('#game-hub-profile-loading')).toBe(cover);
+ x.emit('message','GameHubProfileReady',target);
+ expect(document.querySelector('#game-hub-profile-loading')).toBeNull();
 });

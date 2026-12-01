@@ -4,13 +4,13 @@ export type Conversation = {id:string;name:string;avatar?:string;kind:'friend'|'
 export type ChatMessage = {id:string;author:string;self:boolean;text:string;time:number;state:'sent'|'sending'|'failed'|'system'};
 export type Inbox = {account:string;connected:boolean;conversations:Conversation[]};
 export type Thread = {messages:ChatMessage[];more:boolean;typing:boolean;canSend:boolean};
-export interface MessageSession {read():Thread;load(older?:boolean):Promise<void>;send(text:string):Promise<void>;dispose():void}
+export interface MessageSession {acknowledge?(timestamp:number):void;read():Thread;load(older?:boolean):Promise<void>;send(text:string):Promise<void>;dispose():void}
 export interface MessagesBridge {inbox():Inbox;open(id:string,account:string):MessageSession;friend(id:string):string}
 
 type Player = {accountid:number;is_ready?:boolean;is_friend?:boolean;is_blocked?:boolean;persona?:{m_strPlayerName?:string;avatar_url_medium?:string}};
 type RawMessage = {unAccountID:number;rtTimestamp:number;unOrdinal:number;strMessage:string;eDeleteState:number;eErrorSending:number;UniqueKey():string|number;BHasServerAcknowledged():boolean;BIsServerMessage():boolean};
 type QueueItem = {id:string;message:string;eError?:number};
-type Chat = {accountid_partner?:number;chat_partner?:Player;name:string;unique_id:string;unread_message_count:number;time_last_message:number;chat_messages:RawMessage[];is_friend_typing?:boolean;is_blocked_friend?:boolean;m_bReceivedChatLogs:boolean;m_nLoadingHistoryInProgressCount:number;m_MessageSendQueue:{queued_messages:QueueItem[]};LoadChatLogs():Promise<void>;InternalLoadChatLogs(recent:boolean):Promise<void>;LoadMoreHistory():Promise<unknown>;IsMoreHistoryAvailable():boolean;SendChatMessage(text:string):Promise<void>;GetMember(id:number):Player|undefined};
+type Chat = {OnActivate?():void;accountid_partner?:number;chat_partner?:Player;name:string;unique_id:string;unread_message_count:number;time_last_message:number;chat_messages:RawMessage[];is_friend_typing?:boolean;is_blocked_friend?:boolean;m_bReceivedChatLogs:boolean;m_nLoadingHistoryInProgressCount:number;m_MessageSendQueue:{queued_messages:QueueItem[]};LoadChatLogs():Promise<void>;InternalLoadChatLogs(recent:boolean):Promise<void>;LoadMoreHistory():Promise<unknown>;IsMoreHistoryAvailable():boolean;SendChatMessage(text:string):Promise<void>;GetMember(id:number):Player|undefined};
 type Group = {name:string;avatar_url_medium?:string;textRoomList:Chat[];GetGroupID():string;BIsCurrentUserAMember():boolean;BCanChat():boolean};
 type App = {FriendStore:{self:Player;GetFriendIfCached(id:number):Player|undefined};ChatStore:{CMInterface:{logged_on:boolean};FriendChatStore:{GetAllChats():Chat[]};currentChatRoomGroups:Group[];GetFriendChat(id:number,create?:boolean):Chat|null;IncRefActiveChatRoomGroup(id:string,notify:boolean):number;DecRefActiveChatRoomGroup(id:string):number}};
 const accountID=(v:unknown):v is number=>Number.isInteger(v)&&Number(v)>0&&Number(v)<=4294967295;
@@ -63,6 +63,11 @@ export function createMessagesBridge(host:unknown):MessagesBridge {
           const self=m.unAccountID===a.FriendStore.self.accountid;
           return {id:String(m.UniqueKey?.()??`${m.rtTimestamp}:${m.unOrdinal}:${i}`),author:self?'You':name(c.GetMember?.(m.unAccountID))||e.info.name,self,time:m.rtTimestamp||0,text:m.eDeleteState?'Message removed':m.BIsServerMessage()?'Steam chat event':typeof m.strMessage==='string'?m.strMessage.slice(0,13000):'Unsupported message',state:m.BIsServerMessage()?'system':m.eErrorSending?'failed':m.BHasServerAcknowledged()?'sent':'sending'};
         })};},
+        acknowledge(timestamp){
+          check();
+          if(!c.unread_message_count||!timestamp||timestamp<c.time_last_message||!a.ChatStore.CMInterface.logged_on)return;
+          c.OnActivate?.();
+        },
         async load(older=false){connected();if(older){await c.LoadMoreHistory();return;}await c.LoadChatLogs();if(!c.m_bReceivedChatLogs&&c.m_nLoadingHistoryInProgressCount===0)await c.InternalLoadChatLogs(false);check();},
         async send(text){
           connected();if(!allowed())throw new Error('You cannot send to this conversation.');

@@ -1,0 +1,36 @@
+Game Hub separate Steam Beta diagnostic
+
+Date/time/timezone:
+OS and version:
+Steam client Beta participation (exact displayed text):
+Steam client build/version and date:
+Decky Loader version:
+PlayHub version (or not installed/UNKNOWN):
+Game Hub version (or not installed/UNKNOWN):
+Other enabled integrations:
+Controller model/connection (if tested):
+
+Report filenames and visible screen (native Steam or Game Hub):
+Home:
+Library:
+Store:
+Profile:
+
+Any command errors (paste exact text):
+Steps that caused a problem:
+Expected result:
+Actual result:
+Optional screenshot filenames:
+
+Later candidate acceptance -- leave UNTESTED unless actually performed:
+Candidate Game Hub build:
+PS5 Home: UNTESTED
+Controller navigation across all tabs/cards: UNTESTED
+Control Center: UNTESTED
+Library: UNTESTED
+Game launching: UNTESTED
+Exiting game returns to Game Hub Home: UNTESTED
+In-game overlay/profile/DM/back navigation: UNTESTED
+Native Steam recovery: UNTESTED
+
+Use PASS, FAIL, PARTIAL, or UNTESTED; describe failures with button sequence.

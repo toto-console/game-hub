@@ -123,3 +123,9 @@ it('falls back to native Steam on a render failure and does not claim the center
  const x=setup();x.store.show();expect(()=>x.store.fail()).not.toThrow();expect(x.native).toHaveBeenCalledOnce();expect(x.store.getSnapshot()).toBe(false);expect(x.store.diagnostic().lastResult).toBe('render-failed');
  x.windowInstance.MenuStore.OpenSideMenu(1);expect(x.native).toHaveBeenCalledTimes(2);
 });
+
+it.each([true,false])('opens Guide on the Game Hub game menu with a running game (overlay %s)',overlay=>{
+ const x=setup(overlay);x.windowInstance.MainRunningAppID=750920;x.windowInstance.LocationPathName='/game-hub/post-game/750920';
+ x.windowInstance.MenuStore.OpenSideMenu(1);
+ expect(x.store.getSnapshot()).toBe(true);expect(x.native).not.toHaveBeenCalled();
+});

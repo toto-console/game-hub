@@ -35,5 +35,19 @@
   "realStableCandidate": "UNTESTED",
   "realBetaCandidate": "UNTESTED",
   "deployed": false,
-  "published": false
+  "published": false,
+  "lintComparison": {
+    "baselineErrors": 385,
+    "branchErrors": 385,
+    "addedDiagnostics": 0,
+    "removedDiagnostics": 0,
+    "comparison": "path, ruleId, message, severity; duplicate counts retained; line offsets ignored"
+  },
+  "diagnosticCollectorLocalSafety": {
+    "localCapture": "PASS",
+    "overwriteRefusal": "PASS",
+    "pathTraversalRefusal": "PASS",
+    "installedFilesAndSettingsUnchanged": "PASS",
+    "actualBetaTest": "UNTESTED"
+  }
 }

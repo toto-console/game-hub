@@ -1,6 +1,6 @@
 import {useEffect, useRef} from 'react';
 
-export type KeyboardBridge = { visible:()=>boolean; hide:()=>void; subscribe:(fn:(open:boolean)=>void)=>()=>void };
+export type KeyboardBridge = { visible:()=>boolean; location?:()=>string|undefined; hide:()=>void; subscribe:(fn:(open:boolean)=>void)=>()=>void };
 let navigationSound=()=>{};
 let selectionSound=()=>{};
 export function setSelectionSound(play:()=>void){selectionSound=play;}
@@ -25,7 +25,7 @@ export function useRoomNavigation(back:()=>void,keyboard?:KeyboardBridge) {
     const unsubscribe=keyboard?.subscribe(open=>{
       if(open){restore=!!el.querySelector('.gbs-composer');return;}
       closedAt=Date.now();
-      if(restore){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>focusControl(el.querySelector<HTMLElement>('.gbs-composer input')));restore=false;}
+      if(restore){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>focusControl(el.querySelector<HTMLElement>('.gbs-composer .gh-chat-target')));restore=false;}
     });
     const handle=(e:Event)=>{
       if((e.target as HTMLElement).closest?.('[data-player-discovery]'))return;

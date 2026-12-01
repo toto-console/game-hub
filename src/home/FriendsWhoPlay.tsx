@@ -1,3 +1,4 @@
+import {LoadingSurface} from '../LoadingSurface';
 import {useEffect,useRef,useState} from 'react';
 import {openGameHubWeb} from '../fullscreen-web';
 import {rememberHomeHub} from './home-hub-data';
@@ -83,7 +84,7 @@ function GameFriendsList({app,close,open,initialFriend}:{app:App;close:()=>void;
     <span className="gh-game-friend-face">{friend.avatar?<img src={friend.avatar} alt=""/>:friend.name.slice(0,1)}</span>
     <span>{friend.name}<small>{friend.game?'Playing '+friend.game:({online:'Online',offline:'Offline',away:'Away',playing:'In game'})[friend.state]}</small></span>
    </Focusable>)}
-   {!players.length&&<p role="status">{empty}</p>}
+   {!players.length&&(empty==='Loading friends…'?<LoadingSurface label={empty}/>:<p role="status">{empty}</p>)}
   </Focusable>
   <DialogButton onClick={close}>Back</DialogButton>
  </section>;

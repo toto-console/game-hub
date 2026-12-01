@@ -2,7 +2,7 @@ import React from 'react';
 import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render} from '@testing-library/react';
 const handlers=vi.hoisted(()=>({cancel:undefined as any,navigate:vi.fn()}));
-vi.mock('@decky/ui',()=>({Navigation:{Navigate:handlers.navigate},GamepadButton:{BUMPER_LEFT:4,BUMPER_RIGHT:5},Focusable:({children,className,onCancelButton}:any)=>{if(className==='ghd-content')handlers.cancel=onCancelButton;return <div className={className}>{children}</div>;}}));
+vi.mock('@decky/ui',()=>({Router:{RunningApps:[]},Navigation:{Navigate:handlers.navigate},GamepadButton:{BUMPER_LEFT:4,BUMPER_RIGHT:5},Focusable:({children,className,onCancelButton}:any)=>{if(className==='ghd-content')handlers.cancel=onCancelButton;return <div className={className}>{children}</div>;}}));
 vi.mock('../src/i18n',async original=>({...await original<any>(),T:({text}:any)=>text,useLanguage:()=>{}}));
 vi.mock('../src/presence',()=>({readDockPresence:()=>({profile:'online'}),OnlineStatusDot:()=>null}));
 vi.mock('../src/home/upstream/steam',()=>({ROUTES:{},openStore:vi.fn(),persona:()=>({})}));

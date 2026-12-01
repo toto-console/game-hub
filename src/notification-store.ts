@@ -1,5 +1,5 @@
 import {deliveredEvent,deliveredNotice,playhubActive,showHubPopup} from './playhub-notifications';
-import type {SocialBridge,Friend} from './model';
+import {safeAvatar,type SocialBridge,type Friend} from './model';
 import type {Settings} from './settings';
 import {readTray,type TrayRow} from './system-adapters';
 import {decky} from './decky-adapter';
@@ -47,7 +47,9 @@ export function createNotificationStore(bridge:SocialBridge,getSettings:()=>Sett
   }catch{issues.push('Friend requests unavailable');}
   try{const v=bridge.voice?.read();if(s.party&&s.voiceAlerts)for(const call of v?.incoming??[])rows.push({id:`voice:${call.id}`,title:call.name,detail:'Incoming Steam voice request',kind:'Voice request',source:'Steam voice',time:0,unread:true,party:true});}catch{issues.push('Steam voice unavailable');}
   try{const updates=decky()?.deckyState.publicState().updates;if(s.pluginAlerts&&updates)for(const [name] of updates)rows.push({id:`update:${name}`,title:name,detail:'Update available in Decky',kind:'Plugin update',source:'Decky update state',time:0,plugin:name});}catch{issues.push('Decky updates unavailable');}
+  let roster:Friend[]|undefined;
   if(s.liveFriends&&(s.friendOnlineAlerts||s.friendGameAlerts)&&inboxAccount){try{const friends=bridge.readFriends();if(friends.kind==='ready'){
+   roster=friends.friends;
    const current=new Map(friends.friends.map(f=>[f.id,{...f}]));if(baseline)for(const f of friends.friends){const before=baseline.get(f.id);if(!before)continue;const online=before.state==='offline'&&f.state!=='offline',playing=f.state==='playing'&&(before.state!=='playing'||f.game!==before.game);
     if(online&&s.friendOnlineAlerts||playing&&s.friendGameAlerts){const kind=playing&&s.friendGameAlerts?'Friend started playing':'Friend online';const last=history.find(n=>n.friend===f.id&&n.kind===kind);if(last&&Date.now()-last.time<60000)continue;history.unshift({id:`activity:${f.id}:${Date.now()}`,title:f.name,detail:kind==='Friend online'?'Now online':f.game?`Playing ${f.game}`:'Playing a game',source:'Game Hub · observed while active',kind,time:Date.now(),friend:f.id,avatar:f.avatar,unread:true,local:true});}
    }baseline=current;
@@ -56,10 +58,21 @@ export function createNotificationStore(bridge:SocialBridge,getSettings:()=>Sett
   if(inboxAccount&&deliveredAccount!==inboxAccount){delivered.clear();deliveredAccount=inboxAccount;}
   if(inboxAccount)for(const n of delivered.values()){
    const existing=rows.find(r=>r.id===n.id||r.clear&&r.title===n.title&&Math.abs(r.time-n.time)<5000);
-   if(existing){existing.artwork??=n.artwork;existing.avatar??=n.avatar;if(existing.kind==='Steam notification'){existing.kind=n.kind;existing.title=n.title;existing.detail=n.detail;}continue;}
+   if(existing){existing.artwork??=n.artwork;existing.avatar??=n.avatar;existing.avatarOwner??=n.avatarOwner;if(existing.kind==='Steam notification'){existing.kind=n.kind;existing.title=n.title;existing.detail=n.detail;}continue;}
    if(trayIds.has(n.id))continue;
    if(n.kind==='Message'&&(!s.messages||!s.messageAlerts)||n.kind==='Invitation'&&!s.inviteAlerts||n.kind==='Friend activity'&&!s.friendOnlineAlerts&&!s.friendGameAlerts)continue;
    rows.push(n);
+  }
+  // Retry rows on refresh: Steam can deliver activity before its persona cache is ready.
+  const missing=rows.filter(n=>!n.avatar&&(n.avatarOwner||n.friend||/^(Friend|Message|Voice)/.test(n.kind)));
+  if(inboxAccount&&missing.length){
+   if(!roster)try{const result=bridge.readFriends();if(result.kind==='ready')roster=result.friends;}catch{/* Retry on the next refresh. */}
+   for(const n of missing){
+    const id=n.avatarOwner??n.friend;
+    const name=n.title.replace(/ is now (?:playing|online)$/i,'').trim();
+    const matches=id?roster?.filter(f=>f.id===id):roster?.filter(f=>f.name===name);
+    if(matches?.length===1)n.avatar=safeAvatar(matches[0].avatar);
+   }
   }
   const unique=[...new Map(rows.filter(n=>!dismissed.has(eventKey(n))).map(n=>[n.id,n])).values()].sort((a,b)=>b.time-a.time).slice(0,120);
   const fresh=unique.filter(n=>!seen.has(eventKey(n)));for(const n of unique)seen.add(eventKey(n));if(seen.size>600){const keep=[...seen].slice(-300);seen.clear();keep.forEach(id=>seen.add(id));}

@@ -1,5 +1,9 @@
+import {startGamingSession} from './gaming-session';
 import {packagePlatformAllowed} from './package-platform';
 import {setOverlayInitialization} from './center-diagnostics';
+import {rememberHomeGame} from './resume-running-game';
+import {SpeakerOverlay} from './SpeakerOverlay';
+import {useSpeakerPreference} from './speaker-preference';
 import {OVERLAY_COMPOSITION} from './overlay-compatibility';
 import {CenterCompatibility} from './CenterCompatibility';
 import {initializeLanguage} from './i18n';
@@ -8,7 +12,7 @@ import {connectBackAudio} from './back-audio';
 import {startNavigationAudio,playSound,readSoundRevision} from './native-navigation-audio';
 import {startUpdateChecks} from './software-updates';
 import {connectWelcome} from './home/welcome-services';
-import {connectDesktopCenterFallback} from './desktop-center-fallback';
+import {connectDesktopCenterFallback,supportsDesktopCenter} from './desktop-center-fallback';
 import {openMediaManager} from './MediaManager';
 import {connectStoreAppearance,type StoreOptions,type StoreResult} from './store-appearance';
 import {connectFullscreenWeb,openGameHubWeb,restoreOriginalWeb,setWebOwnerResolver,type WebWindow} from './fullscreen-web';
@@ -22,8 +26,10 @@ import {connectHomeFocus} from './home-focus';
 import {bindWhenReady} from './startup-ready';
 import {connectProfileReturn,clearProfileReturn} from './profile-return';
 import {createPlayerSearch} from './player-search';
-import {fetchNoCors,callable} from '@decky/api';
+import {fetchNoCors,callable,addEventListener as onDeckyEvent,removeEventListener as offDeckyEvent} from '@decky/api';
 import {createFriendManagement} from './friend-management';
+import {watchCallMembers} from './discord-party';
+import {showHubPopup} from './playhub-notifications';
 import {createNotificationStore} from './notification-store';
 import {ControlCenter,type CenterActions} from './ControlCenter';
 import {createControlCenter} from './control-center-entry';
@@ -64,7 +70,7 @@ function DeckyButton({children,className,...props}:ButtonProps){
 
 }
 
-type NativeKeyboard={IsShowingVirtualKeyboard?:{Value:boolean;Subscribe:(fn:(open:boolean)=>void)=>{Unsubscribe:()=>void}};SetVirtualKeyboardHidden?:()=>void};
+type NativeKeyboard={KeyboardLocation?:string;IsShowingVirtualKeyboard?:{Value:boolean;Subscribe:(fn:(open:boolean)=>void)=>{Unsubscribe:()=>void}};SetVirtualKeyboardHidden?:()=>void};
 const keyboardManager=()=>(Router?.WindowStore?.GamepadUIMainWindowInstance as unknown as {VirtualKeyboardManager?:NativeKeyboard})?.VirtualKeyboardManager;
 // Verified in installed steamui/sp.js: a falsy onEnterKeyPress return consumes
 // virtual Enter before DispatchKeypress; TextField forwards this to its input.
@@ -76,7 +82,7 @@ const controls:Controls={
   Message:props=><MessageTarget data-gh-control="" {...props} focusable tabIndex={0} noFocusRing focusClassName="gbs-message-focus"/>,
   History:({historyRef,...props})=><HistoryPanel {...props} ref={historyRef} focusable={false} noFocusRing scrollDirection="y"/>,
   Slider:({label,value,max,onChange})=><SliderField label={label} value={value} min={0} max={max} step={5} minimumDpadGranularity={5} showValue valueSuffix="%" onChange={onChange}/>,
-  keyboard:{visible:()=>!!keyboardManager()?.IsShowingVirtualKeyboard?.Value,hide:()=>keyboardManager()?.SetVirtualKeyboardHidden?.(),subscribe:fn=>{const sub=keyboardManager()?.IsShowingVirtualKeyboard?.Subscribe?.(fn);return()=>sub?.Unsubscribe?.();}},
+  keyboard:{location:()=>keyboardManager()?.KeyboardLocation,visible:()=>!!keyboardManager()?.IsShowingVirtualKeyboard?.Value,hide:()=>keyboardManager()?.SetVirtualKeyboardHidden?.(),subscribe:fn=>{const sub=keyboardManager()?.IsShowingVirtualKeyboard?.Subscribe?.(fn);return()=>sub?.Unsubscribe?.();}},
 
   Input:({value,onChange,onConfirm,label,placeholder,disabled})=><div className="gbs-text-field"><KeyboardTextField onEnterKeyPress={onConfirm?()=>{onConfirm();return null;}:undefined} strEnterKeyLabel={onConfirm?'Done':undefined} value={value} onChange={e=>onChange(e.target.value)} aria-label={label} title={placeholder} disabled={disabled} bShowClearAction={false}/></div>,
 
@@ -116,6 +122,7 @@ export default definePlugin(()=>{
   }
 
 
+  const stopGaming=startGamingSession();
   const stopNotices=startBundledNotifications();
   const stopAudio=startNavigationAudio();const stopUpdates=startUpdateChecks();
   const stopHome=startHomeModule();
@@ -180,6 +187,12 @@ export default definePlugin(()=>{
   const bridge:SocialBridge={...baseBridge,openProfile:id=>{profileReturn.begin();try{baseBridge.openProfile(id);}catch(e){profileReturn.cancel();throw e;}},openNative:()=>{if(entry?.connected)entry.openNative();else baseBridge.openNative();}};
 
   const notifications=createNotificationStore(bridge,()=>settings);
+  let voiceNoticeSequence=0;
+  const stopVoiceNotices=watchCallMembers((name,joined)=>{
+   if(!settings.enabled||!settings.party||!settings.voiceAlerts||settings.quietPreviews)return;
+   const time=Date.now(),detail=joined?'Joined the call':'Left the call';
+   void showHubPopup({id:'voice-member:'+time+':'+(++voiceNoticeSequence),kind:detail,title:name,detail,source:'Steamcord',time},settings.notificationPreview).catch(()=>false);
+  });
   const back=()=>Navigation.NavigateBack?.();
 
   function Room(){const s=useSyncExternalStore(subscribe,getSnapshot,getSnapshot);const request=useSyncExternalStore(requestSubscribe,requestSnapshot,requestSnapshot);return <><style>{fullscreenCSS(classMap)}</style><Panel controls={controls} bridge={bridge} settings={s} setSettings={setSettings} onBack={back} initialTab={request.tab} entryRequest={request}/>{saveFailed&&<div className="gbs-root"><p role="status" className="gbs-error">Preferences apply for this session; storage is unavailable.</p></div>}</>;}
@@ -188,8 +201,12 @@ export default definePlugin(()=>{
 
   connectEntry();
   const homeFocus=new Map<Document,ReturnType<typeof connectHomeFocus>>();
-  const goHome=(instance:any,navigate:()=>void)=>{const helper=homeFocus.get(instance?.BrowserWindow?.document);if(helper)helper.navigate(navigate);else navigate();};
+  const goHome=(instance:any,navigate:()=>void)=>{rememberHomeGame(instance?.BrowserWindow?.document,Number(instance?.params?.appid??center.currentAppId??Router.MainRunningApp?.appid));const helper=homeFocus.get(instance?.BrowserWindow?.document);if(helper)helper.navigate(navigate);else navigate();};
   const actions:CenterActions={
+    exitGame:async()=>{
+      await exitGameAndConfirm(Router,(window as any).SteamClient,center.currentAppId,id=>(window as any).appStore?.GetAppOverviewByAppID(id));
+      center.close(false);
+    },
     hub:(tab,conversation,friend)=>{if(!registered)throw Error('Game Hub route is unavailable.');entryRequest={tab,conversation,friend,serial:entryRequest.serial+1};requestListeners.forEach(fn=>fn());const main=Router.WindowStore?.GamepadUIMainWindowInstance as unknown as {LocationPathName?:string};if(main?.LocationPathName!==ROUTE)Navigation.Navigate(ROUTE);},
     home:()=>goHome(Router.WindowStore?.GamepadUIMainWindowInstance,()=>Navigation.Navigate('/game-hub/home')),games:()=>openGameHubLibrary(path=>Navigation.Navigate(path)),
     notifications:()=>center.runNative(()=>Navigation.OpenQuickAccessMenu(0)),downloads:()=>Navigation.Navigate('/library/downloads'),
@@ -225,6 +242,7 @@ export default definePlugin(()=>{
     try {
     const returning=connectProfileReturn(instance,()=>{store.show();},()=>store.getSnapshot(),()=>{try{return baseBridge.friendManagement?.account();}catch{return undefined;}});
     const localControls:Controls={...controls,keyboard:{
+      location:()=>instance.VirtualKeyboardManager?.KeyboardLocation,
       visible:()=>!!instance.VirtualKeyboardManager?.IsShowingVirtualKeyboard?.Value,
       hide:()=>instance.VirtualKeyboardManager?.SetVirtualKeyboardHidden?.(),
       subscribe:fn=>{const sub=instance.VirtualKeyboardManager?.IsShowingVirtualKeyboard?.Subscribe(fn);return()=>sub?.Unsubscribe();}
@@ -249,23 +267,71 @@ export default definePlugin(()=>{
       web:url=>openGameHubWeb(url,u=>instance.NavigateToSteamWeb(u),instance),library:id=>id?navigate(`/game-hub/post-game/${id}`):openGameHubLibrary(navigate),
       profile:async()=>{const client=(window as any).SteamClient;const url=(await client.URL.GetSteamURLList(['SteamIDMyProfile'])).SteamIDMyProfile?.url;if(!url||new URL(url).origin!=='https://steamcommunity.com')throw Error('Steam profile unavailable.');return()=>openGameHubWeb(url,u=>instance.NavigateToSteamWeb(u),instance);}
     };
-    return {store,controls:localControls,bridge:localBridge,actions:localActions,beforeProfile:returning.begin,dispose(){returning.dispose();store.dispose();}};
+    return {composition:(instance as unknown as import('./control-center-entry').CenterWindow).CompositionStateStore,store,controls:localControls,bridge:localBridge,actions:localActions,beforeProfile:returning.begin,dispose(){returning.dispose();store.dispose();}};
     } catch(error){store.dispose();throw error;}
   }
   function GlobalCenter(){
+    const showSpeakers=useSpeakerPreference();
+    const windows=/Win/i.test(navigator.platform);
     const s=useSyncExternalStore(subscribe,getSnapshot,getSnapshot),marker=useRef<HTMLSpanElement>(null);
     const [context,setContext]=useState<ReturnType<typeof createOverlayContext>|'main'>();
     useEffect(()=>{
       if(context!=='main')return;
       const view=marker.current?.ownerDocument.defaultView;
       if(!view)return;
-      return connectDesktopCenterFallback(view,{
+      const store=center;
+      const client=(view as any).SteamClient;
+      const getDesktopGame=()=>Router.RunningApps?.find(app=>supportsDesktopCenter(app.display_name)&&
+        (window as any).appStore?.GetAppOverviewByAppID(Number(app.appid))?.app_type===1073741824);
+      const openForGame=()=>{
+        const game=getDesktopGame();
+        if(!game)return false;
+        const gameid=String((window as any).appStore?.GetAppOverviewByAppID(Number(game.appid))?.m_gameid??(game as {gameid?:string}).gameid??'');
+        return store.showDesktopFallback(()=>{if(gameid&&Number(getDesktopGame()?.appid)===Number(game.appid))(window as any).SteamClient?.Apps?.RaiseWindowForGame?.(gameid);},Number(game.appid));
+      };
+      let timer:ReturnType<typeof setTimeout>|undefined;
+      let guideAt=-Infinity;
+      const revealDesktopGame=()=>{
+        if(!registered||!settings.enabled||!settings.controlCenter)return false;
+        if(!getDesktopGame()||!client?.Window?.BringToFront)return false;
+        if(timer)return true;
+        client.Window.BringToFront();
+        let attempts=0;
+        const reveal=()=>{
+          timer=undefined;
+          if(!registered||!settings.enabled||!settings.controlCenter||!getDesktopGame()||store.getSnapshot())return;
+          if(view.document.hasFocus()){if(!openForGame())store.native();return;}
+          if(++attempts<12)timer=setTimeout(reveal,50);
+          else store.native();
+        };
+        timer=setTimeout(reveal,0);
+        return true;
+      };
+      store.setDesktopMenuRequest(()=>performance.now()-guideAt<400||(!store.getSnapshot()&&revealDesktopGame()));
+      const guideListener=onDeckyEvent('desktop_game_guide',()=>{
+        if(!getDesktopGame()||!registered||!settings.enabled||!settings.controlCenter)return;
+        guideAt=performance.now();
+        if(!store.getSnapshot()||!view.document.hasFocus())revealDesktopGame();
+      });
+      const disconnect=connectDesktopCenterFallback(view,{
         enabled:()=>registered&&settings.enabled&&settings.controlCenter,
         running:()=>Router.RunningApps??[],
         isShortcut:id=>(window as any).appStore?.GetAppOverviewByAppID(id)?.app_type===1073741824,
         overlays:()=>{const api=(window as any).SteamClient?.Overlay;if(!api?.GetOverlayBrowserInfo)return Promise.reject(Error('Overlay detection unavailable'));return api.GetOverlayBrowserInfo();},
-        open:()=>center.showDesktopFallback(),isOpen:()=>center.getSnapshot()
+        open:openForGame,isOpen:()=>store.getSnapshot()
       });
+      // A game can reclaim the foreground (or exit) without closing Steam's modal.
+      // Discard that hidden session so the next Guide press opens a fresh one.
+      const onBlur=()=>{if(store.getSnapshot()&&store.currentAppId)store.close(false);};
+      view.addEventListener('blur',onBlur);
+      const stopWatching=store.subscribe(()=>{
+        clearInterval(sessionWatch);
+        if(store.getSnapshot()&&store.currentAppId)sessionWatch=setInterval(()=>{
+          if(Number(getDesktopGame()?.appid)!==store.currentAppId)store.close(false);
+        },300);
+      });
+      let sessionWatch:ReturnType<typeof setInterval>|undefined;
+      return ()=>{offDeckyEvent('desktop_game_guide',guideListener);view.removeEventListener('blur',onBlur);stopWatching();clearInterval(sessionWatch);clearTimeout(timer);store.setDesktopMenuRequest(undefined);disconnect();};
     },[context]);
     useLayoutEffect(()=>{const doc=marker.current?.ownerDocument;if(doc)return connectBackAudio(doc,()=>settings.enabled,playSound,readSoundRevision);},[]);
     useLayoutEffect(()=>{const doc=marker.current?.ownerDocument;if(doc)return connectFocusGloss(doc,()=>settings.enabled&&settings.motion);},[s.motion,s.enabled]);
@@ -302,7 +368,7 @@ export default definePlugin(()=>{
       storeAdapters.add(store);
       return()=>{store.dispose();storeAdapters.delete(store);adapter.dispose();webAdapters.delete(adapter);};
     }),[]);
-    return <><span ref={marker} hidden/>{context&&<ControlCenter {...(context==='main'?{store:center,controls,bridge,actions,beforeProfile:profileReturn.begin}:context)} settings={s} notifications={notifications} saveSettings={setSettings}/>}</>;
+    return <><span ref={marker} hidden/>{s.enabled&&showSpeakers&&context&&((windows&&context==='main')||(!windows&&context!=='main'))&&<SpeakerOverlay windows={windows} composition={context==='main'?undefined:context.composition}/>}{context&&<ControlCenter {...(context==='main'?{store:center,controls,bridge,actions,beforeProfile:profileReturn.begin}:context)} settings={s} notifications={notifications} saveSettings={setSettings}/>}</>;
   }
   try{routerHook.addGlobalComponent('GameBaseControlCenter',GlobalCenter);globalRegistered=true;}catch{/* Without a mounted component the hook always uses native Steam. */}
 
@@ -354,7 +420,7 @@ export default definePlugin(()=>{
 
   }
 
-  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
+  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
 
 });
 

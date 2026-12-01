@@ -36,5 +36,14 @@ export const storeStyle=`
 }
 @keyframes cs-tab-line{from{opacity:0;transform:scaleX(.65)}to{opacity:1;transform:scaleX(1)}}
 @keyframes cs-reveal{from{opacity:0} }
+.cs-game .cs-discount{position:absolute;z-index:1;top:.55em;left:.55em;padding:.18em .45em;border-radius:.25em;background:#b6ed84;color:#15220d;font-weight:700;line-height:1.2;pointer-events:none}
+
+.cs-points .cs-actions{margin-bottom:1.4vw}
+.cs-store .cs-points .cs-reward{display:flex;flex-direction:column;gap:.35em;align-items:stretch;text-align:left;height:auto;aspect-ratio:auto;padding:.7vw;background:#20252b;border-radius:.5vw}
+.cs-store .cs-reward :is(img,video){position:static;width:100%;height:9vw;object-fit:contain;background:#16191d}
+.cs-reward strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-reward small{color:#c6d6e7}
+.cs-reward-preview :is(img,video){max-width:60vw;height:28vh;object-fit:contain}
+.cs-points [aria-disabled=true]{opacity:.55}
 `;
 

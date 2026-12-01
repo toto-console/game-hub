@@ -1,3 +1,4 @@
+import {LoadingSurface} from '../LoadingSurface';
 import {StoreAction} from './StoreAction';
 import {useEffect,useState} from 'react';
 import {Focusable,TextField} from '@decky/ui';
@@ -49,7 +50,7 @@ export function FreeCatalog({open,recommended}:{open:(id:number)=>void;recommend
  <div className="cs-recent">{genres.map(([label,value])=><StoreAction noFocusRing className="cs-control" key={label} aria-pressed={tag===value} onActivate={()=>{setTag(value);setOffset(0)}}>{label}</StoreAction>)}</div>
  <StoreAction noFocusRing className="cs-control cs-account-action" onActivate={()=>{setSort((sort+1)%sorts.length);setOffset(0)}}>Sort by {sorts[sort][0]}</StoreAction>
  <div className="cs-recent"><StoreAction noFocusRing className="cs-control" aria-pressed={deck} onActivate={()=>{setDeck(!deck);setOffset(0)}}>Deck Verified</StoreAction><StoreAction noFocusRing className="cs-control" aria-pressed={controller} onActivate={()=>{setController(!controller);setOffset(0)}}>Full controller support</StoreAction></div>
- <p role="status">{status}</p><div className="cs-layout five">{items.map(tile)}</div>
+ {status==='Loading free games…'&&!items.length?<LoadingSurface label={status}/>:<p role="status">{status}</p>}<div className="cs-layout five">{items.map(tile)}</div>
  {more&&<StoreAction noFocusRing className="cs-control cs-account-action" onActivate={()=>setOffset(offset+pageSize)}>Load more games</StoreAction>}
  {status.startsWith('Steam could')&&<StoreAction noFocusRing className="cs-control cs-account-action" onActivate={()=>retry(attempt+1)}>Retry</StoreAction>}
  {[{label:'Recommended for you',rows:recommended.filter(p=>p.is_free)},...shelves].filter(group=>group.rows.length).map(group=><section key={group.label}><h2>{group.label}</h2><div className="cs-layout strip">{group.rows.map(tile)}</div></section>)}</section>;

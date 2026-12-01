@@ -20,3 +20,7 @@ Embedded controls reuse the user-installed Glance Library 1.0.0 and Game Glance 
 Home/Library and HLTB-derived code: decky-ps5-dashboard 1.10.0, commit 44e3979c65f0f50f8e7b347e277496f7ba46c8ce, copyright 2026 kromossomo, MIT. https://github.com/kromossomom-debug/decky-ps5-dashboard . See licenses/ps5-dashboard-MIT.txt. Local adaptations isolate routes, state, styling and Game Hub integration.
 
 react-icons 5.3.0 is MIT; Google Material icons Apache-2.0; Ionic Ionicons MIT; Fonticons Font Awesome icons CC BY 4.0. Full corresponding notices are in licenses/. All artwork and optional music are loaded at runtime from user-installed services; no captured game artwork or preview snapshots are redistributed.
+
+## Steamcord
+
+Game Hub includes the upstream Steamcord 1.43.1 Decky release by Necrosiak. Its BSD 3-Clause license is in third_party/steamcord/LICENSE. Component licenses are included in the release archive.

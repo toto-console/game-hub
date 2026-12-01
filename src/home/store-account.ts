@@ -9,7 +9,7 @@ function find(key:string, match:(value:any)=>boolean):any{
 }
 export function region(){return find('locale',v=>v?.COUNTRY&&v?.LANGUAGE&&v?.STORE_BASE_URL)}
 async function call(group:string,method:string,request:object){
- const pair=group==='Query'?['MoreLikeThis','Query']:group==='Discovery'?['GetDiscoveryQueue','GetRecommendedTagsForUser']:group==='Wishlist'?['GetWishlist','AddToWishlist']:group==='Cart'?['GetCart','AddItemsToCart']:['GetItems','GetStoreCategories'];
+ const pair=group==='Loyalty'?['QueryRewardItems','RedeemPoints']:group==='Query'?['MoreLikeThis','Query']:group==='Discovery'?['GetDiscoveryQueue','GetRecommendedTagsForUser']:group==='Wishlist'?['GetWishlist','AddToWishlist']:group==='Cart'?['GetCart','AddItemsToCart']:['GetItems','GetStoreCategories'];
  const service=find(group,v=>pair.every(k=>typeof v?.[k]==='function'));
  const transport=(window as any).searchstore.m_cm.GetServiceTransport();
  const response=await service[method](transport,request);
@@ -61,3 +61,17 @@ export async function freeShelf(label:string,tags:number[],filters:object={}){
   data_request:{include_assets:true,include_release:true,apply_user_filters:true}});
  return (result.store_items||[]).filter((p:any)=>p.visible&&p.is_free&&p.type===0);
 }
+
+export type PointsReward={
+ defid:number;appid:number;point_cost:string;community_item_class:number;internal_description:string;
+ community_item_data?:{item_title?:string;item_name?:string;item_description?:string;item_image_large?:string;item_image_small?:string;animated?:boolean;item_movie_webm?:string;item_movie_mp4?:string;item_movie_webm_small?:string;item_movie_mp4_small?:string};
+};
+export async function pointsCatalog(classes:number[],cursor:string,search:string):Promise<{definitions:PointsReward[];total_count:number;next_cursor?:string}>{
+ return call('Loyalty','QueryRewardItems',{community_item_classes:classes,...(search?{search_term:search}:{}),cursor,count:24,language:region().LANGUAGE,time_available:Math.floor(Date.now()/1000)});
+}
+export async function pointsBalance():Promise<number>{
+ const result=await call('Loyalty','GetSummary',{steamid:(window as any).App.m_CurrentUser.strSteamID});
+ if(result.summary?.points==null)throw Error('Balance unavailable');
+ return Number(result.summary.points);
+}
+export const redeemReward=(item:PointsReward)=>call('Loyalty','RedeemPoints',{defid:item.defid,expected_points_cost:item.point_cost});

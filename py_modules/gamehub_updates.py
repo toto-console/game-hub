@@ -116,7 +116,13 @@ class Updates:
                     if any('steamChannel' in a for a in matches):
                         package_file=self.root/'platform-target.json'
                         channel=json.loads(package_file.read_text()).get('steamChannel') if package_file.is_file() else None
+                        if host=='linux-x86_64' and channel=='linux':
+                            self.result={'status':'manual','version':v,'message':'Choose the SteamOS/Bazzite Stable or Beta download matching your Steam client on the Game Hub releases page.'}
+                            break
                         matches=[a for a in matches if channel and a.get('steamChannel')==channel]
+                    if channel and len(matches)==1 and (not loader or loader not in matches[0].get('certifiedLoaders',[])):
+                        self.result={'status':'manual','version':v,'message':f'Game Hub {v} is available. Install the {host} Steam {channel} ZIP from the official release using Decky.'}
+                        break
                     if len(matches)!=1 or not loader or loader not in matches[0].get('certifiedLoaders',[]):
                         self.result={'status':'incompatible','message':'Platform package exists but this Decky/platform combination is not certified. Automatic installation is disabled; choose the matching experimental GitHub download.'}
                         continue

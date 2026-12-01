@@ -1,3 +1,4 @@
+import {LoadingSurface} from '../LoadingSurface';
 import {playSound} from '../native-navigation-audio';
 import {StoreAction} from './StoreAction';
 import {useEffect,useRef,useState} from 'react';
@@ -38,7 +39,7 @@ export function AccountPage({cart,checkout}:{cart:boolean;checkout:()=>void}){
  },[entry,rows]);
  const mutate=async(fn:()=>Promise<unknown>)=>{if(busy.current)return;busy.current=true;try{await fn();refresh(v=>v+1)}catch(e){setStatus(message(e))}finally{busy.current=false}};
  const list=rows.filter(x=>!query||x.name?.toLowerCase().includes(query.toLowerCase()));if(sort)list.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
- return <section><h2>{cart?'Shopping cart':'Wishlist'}</h2>{!cart&&<><TextField label="Search wishlist" value={query} onChange={e=>setQuery(e.target.value)}/>{action(sort?'Sort by name':'Sort by wishlist order',()=>setSort(!sort))}</>}<p role="status">{status}</p>
+ return <section><h2>{cart?'Shopping cart':'Wishlist'}</h2>{!cart&&<><TextField label="Search wishlist" value={query} onChange={e=>setQuery(e.target.value)}/>{action(sort?'Sort by name':'Sort by wishlist order',()=>setSort(!sort))}</>}{status==='Loading…'&&!rows.length?<LoadingSurface label={status}/>:<p role="status">{status}</p>}
  <div ref={grid} className={cart?'cs-cart-list':'cs-account-grid'}>{list.map(p=><div key={p.line?.line_item_id||p.id}>
  {!cart&&<StoreAction noFocusRing data-wish-id={p.id} className="cs-control cs-account-art" aria-label={p.name} focusClassName="cs-focus" onActivate={()=>{playSound('IntoGameDetail');wishlistReturn={id:p.id,top:grid.current?.closest('.cs-scroll')?.scrollTop||0,query,sort};Navigation.Navigate('/game-hub/store/'+p.id)}}><StoreCover id={p.id} name={p.name} capsule={catalogCapsule(p)}/></StoreAction>}
  <h3>{p.name||'Unavailable item'}</h3><p>{cart?p.line?.price_when_added?.formatted_amount:p.best_purchase_option?.formatted_final_price}</p>

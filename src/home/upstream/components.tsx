@@ -6,7 +6,7 @@ import { Component, ReactNode, RefObject, useEffect, useRef, useState } from "re
 
 import {isInstalled} from "../../library-data";
 import { t } from "./i18n";
-import { APP_TYPE_GAME, APP_TYPE_SHORTCUT, App, heroUrls, launch, openDetails, openGameMenu, portraitUrls, runningAppId } from "./steam";
+import { APP_TYPE_GAME, APP_TYPE_SHORTCUT, App, heroUrls, openDetails, openGameMenu, portraitUrls, runningAppId } from "./steam";
 
 export const FOCUSED_CLASS = "ghd-focused";
 /** Room kept between a focused tile and the edge of its row or grid, in px. */
@@ -173,10 +173,10 @@ export function GameTile({
       label={showEra ? <><span className="ghd-steam-era" data-era={new Date(release * 1000).getUTCFullYear() <= 2019 ? "classic" : "modern"}>STEAM</span>{app.display_name}</> : app.display_name}
       preferredFocus={preferredFocus}
       onFocus={(el) => {highlightSoundtrack(app.appid,el.closest(".ghl-root")?"library":"home");onFocus?.(app, el);}}
-      onActivate={onActivate ?? (() => launch(app))}
+      onActivate={onActivate ?? (() => openDetails(app))}
       onOptions={() => openDetails(app)}
       onMenu={(anchor) => openGameMenu(app, anchor)}
-      okLabel={onActivate ? t.details : running ? t.resume : playable ? t.play : t.viewGame}
+      okLabel={t.details}
       className={playable ? "" : "ghd-not-installed"}
       badge={running ? <div className="ghd-badge">{t.running}</div> : undefined}
     >

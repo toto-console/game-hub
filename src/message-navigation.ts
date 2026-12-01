@@ -13,9 +13,9 @@ export function useMessageNavigation(root:RefObject<HTMLElement|null>,history:Re
  if(e.type==='vgp_onmenu'&&b){e.preventDefault();e.stopImmediatePropagation();return;}
  if(!d)return;if(composer&&(d===11||d===12))return;
  if(!b&&!side&&!composer&&!back&&!target.closest('.gbs-chat-history'))return;
- e.preventDefault();e.stopImmediatePropagation();const all=bubbles(),input=valid('.gbs-composer input')[0],actions=valid('.gbs-chat-sidebar .gbs-chat-action'),top=valid('.gq-chat-back')[0];
+ e.preventDefault();e.stopImmediatePropagation();const all=bubbles(),input=valid('.gbs-composer .gh-chat-target[aria-disabled=false]')[0],actions=valid('.gbs-chat-sidebar .gbs-chat-action'),top=valid('.gq-chat-back')[0];
  if(b){const i=all.indexOf(b);if(d===9){if(i>0)take(all[i-1]);else{const more=valid('.gbs-history-more')[0];if(more)more.click();else if(top)take(top);}}else if(d===10)take(all[i+1]??input??b);else if(d===12)take(actions[0]??b);return;}
- if(side){const i=actions.findIndex(a=>a.contains(target));if(d===11)take(all.find(a=>a.dataset.messageId===current.position.id)??all.at(-1)??input,false);else if(d===9||d===10)take(actions[Math.max(0,Math.min(actions.length-1,i+(d===9?-1:1)))]);return;}
+ if(side){const i=actions.findIndex(a=>a.contains(target));if(d===11)take(all.find(a=>a.dataset.messageId===current.position.id)??all.at(-1)??input,false);else if(d===10&&i===actions.length-1&&input)take(input);else if(d===9||d===10)take(actions[Math.max(0,Math.min(actions.length-1,i+(d===9?-1:1)))]);return;}
  if(composer){if(d===9)take(all.at(-1)??top??actions[0]);return;}
  if(back){if(d===10)take(all.find(a=>a.dataset.messageId===current.position.id)??all.at(-1)??input);return;}
  if(d===9)take(all[0]??top??actions[0]);else if(d===10)take(all.at(-1)??input);else if(d===12)take(actions[0]??top);

@@ -22,5 +22,6 @@ def require_package(root):
 DISTRIBUTIONS = {
     'Windows-Steam-Stable-x64': ('windows-x86_64', 'stable'),
     'Windows-Steam-Beta-x64': ('windows-x86_64', 'beta'),
-    'SteamOS-Bazzite-x64-EXPERIMENTAL': ('linux-x86_64', 'linux'),
+    'SteamOS-Bazzite-Steam-Stable-x64': ('linux-x86_64', 'stable'),
+    'SteamOS-Bazzite-Steam-Beta-x64': ('linux-x86_64', 'beta'),
 }

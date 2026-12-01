@@ -1,3 +1,4 @@
+import {loadingAppearance} from './loading-appearance';
 import {resolveSteamUI,classSelector} from './steam-ui-compat';
 import {controlCenterHeaders} from './fullscreen';
 import {footerSelector} from './center-footer';
@@ -13,6 +14,10 @@ const adapters=new WeakMap<object,Adapter>();
 let owner:()=>object|undefined=()=>undefined;
 export function setWebOwnerResolver(resolve:()=>object|undefined){owner=resolve;return()=>{owner=()=>undefined;};}
 export function openGameHubWeb(url:string,navigate:(url:string)=>unknown,windowOwner=owner()){
+ if(url==='https://steamcommunity.com/my/'){
+  const id=(window as any).App?.m_CurrentUser?.strSteamID;
+  if(typeof id==='string'&&/^7656119\d{10}$/.test(id))url='https://steamcommunity.com/profiles/'+id;
+ }
  const adapter=windowOwner&&adapters.get(windowOwner);adapter?.begin(url);
  try{return navigate(url);}catch(e){adapter?.original();throw e;}
 }
@@ -55,13 +60,23 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   try{view.SetVisible?.(true);hiddenViews.delete(view);}finally{restoringVisibility=false;}
  };
  const clearProfile=()=>{try{revealBrowser();if(sizedView&&savedBounds)sizedView.SetBounds?.(savedBounds.x,savedBounds.y,savedBounds.width,savedBounds.height);}catch{/* Steam owns destroyed browser cleanup. */}sizedView=undefined;savedBounds=undefined;lastBounds='';doc.documentElement.removeAttribute('data-gh-profile-fullscreen');profileStyle?.remove();profileStyle=undefined;cover?.remove();cover=undefined;};
+ const setCover=(waiting:boolean)=>{
+  if(waiting&&!cover){
+   cover=doc.createElement('div');
+   cover.id='game-hub-profile-loading';cover.className='gh-loading-surface';cover.dataset.size='screen';
+   cover.setAttribute('role','status');cover.setAttribute('aria-label','Loading Game Hub profile');
+   cover.style.cssText='z-index:2147483000;pointer-events:none';
+   const ring=doc.createElement('span');ring.className='gh-loading-ring';ring.setAttribute('aria-hidden','true');
+   cover.append(ring);doc.body.append(cover);
+  }
+  else if(!waiting){cover?.remove();cover=undefined;}
+ };
  const profileLayout=(active:boolean,waiting:boolean)=>{
   if(!active){clearProfile();return;}
   doc.documentElement.setAttribute('data-gh-profile-fullscreen','');
   if(!profileStyle){const classes=browserClasses!;const selector=classSelector;
    profileStyle=doc.createElement('style');profileStyle.textContent=`html[data-gh-profile-fullscreen] .BasicUI{--basicui-header-height:0px!important;--gamepadui-current-footer-height:0px!important}html[data-gh-profile-fullscreen] ${selector(classes.MainBrowserContainer)}{position:fixed!important;inset:0!important;height:100vh!important;width:100vw!important}html[data-gh-profile-fullscreen] ${selector(classes.BrowserContainer)}{height:100%!important}`;profileStyle.textContent+=footerSelector(modules).split(',').filter(Boolean).map(s=>`html[data-gh-profile-fullscreen] ${s}{display:none!important}`).join('');doc.head.append(profileStyle);}
-  if(waiting&&!cover){cover=doc.createElement('div');cover.id='game-hub-profile-loading';cover.setAttribute('role','status');cover.setAttribute('aria-live','polite');cover.textContent='Loading GameHub profile…';cover.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:radial-gradient(ellipse at top,#183455,#071326 65%);color:#e5f2ff;font:24px sans-serif;pointer-events:none';doc.body.append(cover);}
-  else if(!waiting){cover?.remove();cover=undefined;}
+  setCover(waiting);
   // Steam's BrowserView is a separate CEF surface: CSS alone changes the host
   // rectangle but not its native viewport. Match Steam's own SetBounds contract.
   const view=browser?.GetBrowser();const classes=browserClasses;
@@ -87,23 +102,32 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   try{
    if(!disposed&&!failed&&(session||profileEnabled()&&profile(browser?.URL||''))&&!recovery&&enabled()){if(!timer)timer=setInterval(()=>{if(!entered&&Date.now()>deadline)session=false;refresh();},100);}else stopWatch();
    const active=header.GetCurrentBrowserAndBackstack();
+   const waiting=!!pendingProfile&&profileEnabled()&&enabled()&&!recovery&&!blocked&&!failed&&!storeSession()&&!main.IsAnyVRWindow()&&!main.GetShowingGlobalModal()&&main.MenuStore.GetOpenSideMenu()===0&&!active.bExternal&&!browser?.LoadErrorCode;
+   // The previous browser can detach while Steam is still switching routes.
+   if(waiting&&session&&(!entered||!active.browser||active.browser!==browser)){
+    setCover(true);return;
+   }
+   if(waiting&&profileReady&&browser&&samePage(profileTarget,browser.URL)&&samePage(browser.DisplayURL,browser.URL)&&!browser.BIsLoadingURL())pendingProfile='';
    const hide=!disposed&&!failed&&valid&&(session||profileEnabled()&&profile(browser?.URL||''))&&!recovery&&enabled()&&main.LocationPathName==='/steamweb'&&!main.IsAnyVRWindow()&&!main.GetShowingGlobalModal()&&main.MenuStore.GetOpenSideMenu()===0&&active.browser===browser&&!active.bExternal&&!!browser&&!blocked&&!browser.LoadErrorCode&&(((loaded||profileEnabled()&&profile(browser.URL))&&!browser.BIsLoadingURL()&&compatibleSteamPage(browser.URL)&&(samePage(secureURL,browser.URL)||!secureURL&&profileEnabled()&&profile(browser.URL))&&samePage(browser.DisplayURL,browser.URL))||(pendingProfile&&profile(pendingProfile)));
    if(hide&&!held){header.IncrementHideHeader();held=true;}else if(!hide)release();
    const full=!!hide&&!storeSession()&&profileEnabled()&&profile(profileTarget||browser?.URL||'');
-   profileLayout(full,full&&!profileReady);
+   profileLayout(full,full&&(!profileReady||!!pendingProfile));
    doc.documentElement.toggleAttribute('data-gh-store-web',!!hide&&browser?.URL.startsWith('https://store.steampowered.com/')===true);
-   if(cover&&Date.now()>=deadline)cover.textContent='Profile is taking longer to load. Press B to go back.';
+   if(cover&&Date.now()>=deadline&&!cover.querySelector('p')){
+    const hint=doc.createElement('p');hint.textContent='Profile is taking longer to load. Press B to go back.';
+    hint.style.cssText='position:absolute;top:57%;margin:0 5%;text-align:center;color:#ddd';cover.append(hint);
+   }
   }catch{failed=true;release();}
  };
  const bind=(next:Browser|undefined)=>{
   if(next===browser)return;
   if(!pendingProfile)release();releaseBrowser();browser=next;secureURL='';loaded=false;blocked=false;
   if(!next)return;
-  if(!storeSession()&&profileEnabled()&&profile(next.URL)){session=true;pendingProfile=next.URL;profileTarget=next.URL;profileReady=false;profileFailed=false;deadline=Date.now()+8000;}
+  if(!storeSession()&&profileEnabled()&&!pendingProfile&&profile(next.URL)){session=true;pendingProfile=next.URL;profileTarget=next.URL;profileReady=false;profileFailed=false;deadline=Date.now()+8000;}
   const view=next.GetBrowser();if(!view||typeof view.on!=='function'||typeof view.off!=='function'){browser=undefined;return;}
   const listeners:[string,(...args:any[])=>void][]=[];
   const visibilityPatch=typeof view.SetVisible==='function'?patch(view,'SetVisible',args=>{
-   if(args[0]===true&&!storeSession()&&!restoringVisibility&&!disposed&&!recovery&&enabled()&&profileEnabled()&&!profileReady&&(!!pendingProfile||profile(next.URL))&&main.LocationPathName==='/steamweb'&&!blocked&&!main.GetShowingGlobalModal()){hiddenViews.add(view);return undefined;}
+   if(args[0]===true&&!storeSession()&&!restoringVisibility&&!disposed&&!recovery&&enabled()&&profileEnabled()&&(!profileReady||!!pendingProfile)&&(!!pendingProfile||profile(next.URL))&&main.LocationPathName==='/steamweb'&&!blocked&&!main.GetShowingGlobalModal()){hiddenViews.add(view);return undefined;}
    return original;
   }):undefined;
   const backPatch=typeof view.GoBack==='function'?patch(view,'GoBack',()=>{
@@ -117,10 +141,10 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   }):undefined;
   releaseBrowser=()=>{backPatch?.unpatch();visibilityPatch?.unpatch();for(const [event,fn] of listeners)view.off(event,fn);listeners.length=0;};
   const listen=(event:string,fn:(...args:any[])=>void)=>{view.on(event,fn);listeners.push([event,fn]);};
-  const start=(url:string)=>{if(storeSession()&&profile(url)&&!next.URL.startsWith('https://store.steampowered.com/'))return;if(profile(url)&&next.URL.startsWith('https://store.steampowered.com/'))storeEntry=undefined;const keep=(held||!!pendingProfile||profileEnabled())&&profile(url);pendingProfile=keep?url:'';profileTarget=profile(url)?url:'';profileReady=false;profileFailed=false;if(keep)deadline=Date.now()+8000;secureURL='';loaded=false;blocked=false;if(!keep)release();else {view.SetVisible?.(false);hiddenViews.add(view);refresh();}};
+  const start=(url:string)=>{if(pendingProfile&&(!url||url==='about:blank'))return;if(storeSession()&&profile(url)&&!next.URL.startsWith('https://store.steampowered.com/'))return;if(profile(url)&&next.URL.startsWith('https://store.steampowered.com/'))storeEntry=undefined;const keep=(held||!!pendingProfile||profileEnabled())&&profile(url);pendingProfile=keep?url:'';profileTarget=profile(url)?url:'';profileReady=false;profileFailed=false;if(keep)deadline=Date.now()+8000;secureURL='';loaded=false;blocked=false;if(!keep)release();else {view.SetVisible?.(false);hiddenViews.add(view);refresh();}};
   listen('message',(channel:string,payload?:string)=>{
    if(main.LocationPathName!=='/steamweb'||!profileEnabled()||!profile(next.URL)||header.GetCurrentBrowserAndBackstack().browser!==next)return;
-   if(channel==='GameHubProfileReady'&&!blocked&&typeof payload==='string'&&samePage(payload,next.URL)){profileTarget=next.URL;profileReady=true;profileFailed=false;pendingProfile='';refresh();return;}
+   if(channel==='GameHubProfileReady'&&(!profileTarget||samePage(profileTarget,next.URL))&&!blocked&&typeof payload==='string'&&samePage(payload,next.URL)){profileTarget=next.URL;profileReady=true;profileFailed=false;refresh();return;}
    if(channel==='GameHubProfileMessage'&&typeof payload==='string'&&/^7656119\d{10}$/.test(payload)){openMessage?.(payload);return;}
    if(channel==='GameHubProfileOpen'&&next.LoadURL&&typeof payload==='string'){try{const request=JSON.parse(payload);if(!profile(request.url)||!profile(request.returnURL)||!samePage(request.returnURL,next.URL)||samePage(request.url,next.URL))return;profileParents.push(request.returnURL);if(profileParents.length>30)profileParents.shift();adapter.begin(request.url);next.LoadURL(request.url);}catch{/* Ignore malformed navigation requests. */}return;}
    if(channel==='GameHubProfileKeyboard'){next.m_refKeyboard?.ShowVirtualKeyboard();refresh();return;}
@@ -129,7 +153,7 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   listen('start-request',start);listen('start-loading',(url:string,loading?:boolean)=>{if(loading===false){loaded=true;refresh();return;}loaded=false;if(profileEnabled()&&profile(url)){start(url);}else if(!pendingProfile)release();});
   listen('history-changed',()=>refresh());
   listen('page-security',(url:string,security:{bIsSecure?:boolean;bHasCertError?:boolean})=>{secureURL=security?.bIsSecure===true&&security?.bHasCertError===false?url:'';if(security?.bHasCertError===true){pendingProfile='';blocked=true;}refresh();});
-  listen('finished-request',()=>{pendingProfile='';loaded=true;refresh();});
+  listen('finished-request',()=>{loaded=true;refresh();});
   for(const event of ['load-error','alert-dialog','confirm-dialog','blocked-request'])listen(event,()=>{pendingProfile='';blocked=true;release();});
  };
  const adapter:Adapter={appearance(url,applied){if(profileTarget&&samePage(url,profileTarget)){if(applied)profileReady=true;profileFailed=!applied&&!profileReady;refresh();}},begin(url){storeBackPending=false;storeEntry=url?.startsWith('https://store.steampowered.com/')?url:undefined;if(storeEntry)profileParents.length=0;profileTarget=profile(url||'')?url!:'';profileReady=false;profileFailed=false;pendingProfile=profile(url||'')?url!:'';if(!pendingProfile)release();secureURL='';loaded=false;session=true;recovery=false;entered=main.LocationPathName==='/steamweb';deadline=Date.now()+8000;refresh();},refresh,original(){recovery=true;stopWatch();release();},dispose(){if(disposed)return;disposed=true;stopWatch();release();releaseBrowser();for(const stop of cleanups.splice(0))stop();adapters.delete(main);}};
@@ -155,10 +179,10 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
    const surfaces = ':is(html[data-gh-store-web],html[data-gh-store-route],html[data-gh-owned-route],html[data-gh-profile-fullscreen],html:has(.gbs-root.gbs-room,.gh-home-module,.gha-root,#game-hub-control-center,.gh-music-settings))';
    routeStyle.textContent += `${surfaces} ${footer}{display:none!important}${surfaces} .BasicUI{--gamepadui-current-footer-height:0px!important}`;
   }
-  doc.head.append(routeStyle);syncOwnedRoute();cleanups.push(()=>{routeStyle.remove();doc.documentElement.removeAttribute('data-gh-owned-route');doc.documentElement.removeAttribute('data-gh-store-route');});
-  const patched=patch(header,'SetCurrentBrowserAndBackstack',args=>{try{if(args[0]){bind(args[0] as Browser);if(!storeSession()&&profileEnabled()&&profile(browser?.URL||'')&&!profileReady){const view=browser?.GetBrowser();if(view){view.SetVisible?.(false);hiddenViews.add(view);}}queueMicrotask(()=>{if(!disposed)refresh();});}else release();}catch{failed=true;release();}return original;});cleanups.push(()=>patched.unpatch());
+  routeStyle.textContent+=loadingAppearance;doc.head.append(routeStyle);syncOwnedRoute();cleanups.push(()=>{routeStyle.remove();doc.documentElement.removeAttribute('data-gh-owned-route');doc.documentElement.removeAttribute('data-gh-store-route');});
+  const patched=patch(header,'SetCurrentBrowserAndBackstack',args=>{try{if(args[0]){bind(args[0] as Browser);if(!storeSession()&&profileEnabled()&&profile(browser?.URL||'')&&!profileReady){const view=browser?.GetBrowser();if(view){view.SetVisible?.(false);hiddenViews.add(view);}}queueMicrotask(()=>{if(!disposed)refresh();});}else if(!pendingProfile)release();}catch{failed=true;release();}return original;});cleanups.push(()=>patched.unpatch());
   bind(header.GetCurrentBrowserAndBackstack().browser??main.m_StoreBrowser);
-  cleanups.push(main.m_history.listen(location=>{syncOwnedRoute();if(location.pathname==='/steamweb'){if(session)entered=true;}else if(entered){if(storeSession()){closingStoreView=browser?.GetBrowser();queueMicrotask(()=>{closingStoreView=undefined;});}storeBackPending=false;storeEntry=undefined;session=false;recovery=false;entered=false;stopWatch();}if(location.pathname!=='/steamweb'){profileParents.length=0;release();}else refresh();}));
+  cleanups.push(main.m_history.listen(location=>{syncOwnedRoute();if(location.pathname==='/steamweb'){if(session)entered=true;}else if(entered){if(storeSession()){closingStoreView=browser?.GetBrowser();queueMicrotask(()=>{closingStoreView=undefined;});}storeBackPending=false;storeEntry=undefined;session=false;recovery=false;entered=false;stopWatch();}if(location.pathname!=='/steamweb'){profileParents.length=0;if(!session)pendingProfile='';if(!pendingProfile)release();}else refresh();}));
   // While CEF is hidden, Back belongs to the shell, not the invisible document.
   const cancelLoading=(event:Event)=>{if(!cover||main.LocationPathName!=='/steamweb')return;if(event.type==='keydown'&&(event as KeyboardEvent).key!=='Escape')return;event.preventDefault();event.stopImmediatePropagation();exitProfile();};
   for(const name of ['keydown','vgp_oncancel']){doc.addEventListener(name,cancelLoading,true);cleanups.push(()=>doc.removeEventListener(name,cancelLoading,true));}

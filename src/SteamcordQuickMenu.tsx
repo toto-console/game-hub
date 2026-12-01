@@ -1,3 +1,5 @@
+import {ChatKeyboardInput} from './ChatKeyboardInput';
+import {LoadingSurface} from './LoadingSurface';
 import {T} from "./i18n";
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {Controls} from './Panel';
@@ -11,6 +13,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  const {Button,Input}=controls,Message=controls.Message??'div';
  const root=useRef<HTMLDivElement>(null),body=useRef<HTMLDivElement>(null);
  const [view,setView]=useState<View>({kind:'home'}),[state,setState]=useState<DiscordState>();
+ const composer=useRef<HTMLDivElement>(null);
  const [dms,setDMs]=useState<DiscordChannel[]>([]),[guilds,setGuilds]=useState<DiscordGuild[]>([]),[messages,setMessages]=useState<DiscordMessage[]>([]);
  const [draft,setDraft]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const readyView=useRef<View|undefined>(undefined),stack=useRef<Entry[]>([]),restore=useRef<Entry|undefined>(undefined);
@@ -18,7 +21,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  const refreshRef=useRef<()=>void>(()=>{}),atEnd=useRef(true),anchor=useRef<{height:number;top:number}|undefined>(undefined);
  const histories=useRef(new Map<string,DiscordMessage[]>());
  viewRef.current=view;
- const targets=()=>Array.from(root.current?.querySelectorAll<HTMLElement>('button,input,[role="button"],[data-gh-control]')??[]).filter(n=>!n.matches(':disabled,[aria-disabled="true"]')&&!n.closest('[inert]')&&n.getClientRects().length>0);
+ const targets=()=>Array.from(root.current?.querySelectorAll<HTMLElement>('button,.gh-chat-target,[role="button"],[data-gh-control]')??[]).filter(n=>!n.matches(':disabled,[aria-disabled="true"]')&&!n.closest('[inert]')&&n.getClientRects().length>0);
  const move=(n:HTMLElement|undefined|null)=>{focusControl(n);if(n&&body.current?.contains(n))scrollWithin(n,body.current);};
  const go=(next:View)=>{
   stack.current.push({view:viewRef.current,focus:targets().findIndex(n=>n.contains(root.current?.ownerDocument.activeElement??null)),scroll:body.current?.scrollTop??0});
@@ -62,7 +65,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  useEffect(()=>{if(view.kind==='chat'&&view.channel&&messages.length)histories.current.set(view.channel.id,messages);},[messages,view]);
  useEffect(()=>{if(view.kind==='chat'&&view.channel)setDraft(drafts.get(account.current+':'+view.channel.id)??'');},[view,drafts]);
  useLayoutEffect(()=>{if(view.kind!=='chat'||!body.current)return;const el=body.current;if(anchor.current){el.scrollTop=anchor.current.top+el.scrollHeight-anchor.current.height;anchor.current=undefined;}else if(atEnd.current&&!restore.current)el.scrollTop=el.scrollHeight;},[messages,view]);
- useEffect(()=>controls.keyboard?.subscribe(open=>{if(!open&&viewRef.current.kind==='chat'){closedKeyboard.current=Date.now();requestAnimationFrame(()=>move(root.current?.querySelector('input')));}}),[controls.keyboard]);
+ useEffect(()=>controls.keyboard?.subscribe(open=>{if(!open&&viewRef.current.kind==='chat'){closedKeyboard.current=Date.now();requestAnimationFrame(()=>move(root.current?.querySelector<HTMLElement>('.gh-chat-target')));}}),[controls.keyboard]);
  const act=async(fn:()=>Promise<unknown>)=>{
   if(actionBusy.current)return;actionBusy.current=true;setBusy(true);setNotice('');setError('');
   try{const session=parseDiscordState(await steamcordCall('get_state'));if(!session.connected||session.me?.id!==account.current)throw Error('Discord account changed. Reopen Steamcord.');await fn();if(mounted.current)refreshRef.current();}
@@ -72,7 +75,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  const send=async()=>{
   const ch=viewRef.current.channel,text=draft;if(!ch||!text.trim()||actionBusy.current)return;
   const key=account.current+':'+ch.id;actionBusy.current=true;setBusy(true);setError('');
-  try{await sendDiscordMessage(account.current,ch.id,text);if(drafts.get(key)===text)drafts.delete(key);if(mounted.current&&viewRef.current.channel?.id===ch.id){setDraft(current=>current===text?'':current);atEnd.current=true;refreshRef.current();requestAnimationFrame(()=>move(root.current?.querySelector('input')));}}
+  try{await sendDiscordMessage(account.current,ch.id,text);if(drafts.get(key)===text)drafts.delete(key);if(mounted.current&&viewRef.current.channel?.id===ch.id){setDraft(current=>current===text?'':current);atEnd.current=true;refreshRef.current();requestAnimationFrame(()=>move(root.current?.querySelector<HTMLElement>('.gh-chat-target')));}}
   catch(e){if(mounted.current)setError(e instanceof Error?e.message:'Message was not confirmed. Draft preserved.');}
   finally{actionBusy.current=false;if(mounted.current)setBusy(false);}
  };
@@ -96,12 +99,12 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
    const target=e.target as HTMLElement;
    if(direction){
     cancel();const all=targets(),index=all.findIndex(n=>n.contains(target));
-    if(direction===11){if(target.closest('.sc-send'))move(el.querySelector('input'));else if(!target.matches('input'))rail();}
-    else if(direction===12){if(target.matches('input'))move(el.querySelector<HTMLElement>('.sc-send'));}
+    if(direction===11){if(target.closest('.sc-send'))move(el.querySelector<HTMLElement>('.gh-chat-target'));else if(!target.closest('.gh-chat-target'))rail();}
+    else if(direction===12){if(target.closest('.gh-chat-target'))move(el.querySelector<HTMLElement>('.sc-send'));}
     else move(all[Math.max(0,Math.min(all.length-1,index+(direction===9?-1:1)))]);return;
    }
    if(k.key==='Tab'){cancel();const all=targets(),i=all.findIndex(n=>n.contains(target));move(all[Math.max(0,Math.min(all.length-1,i+(k.shiftKey?-1:1)))]);return;}
-   if(k.key==='Enter'&&target.matches('input')){cancel();if(!k.repeat)void send();return;}
+   if(k.key==='Enter'&&target.closest('.gh-chat-target')){cancel();if(!k.repeat)void send();return;}
    if(e.type==='vgp_onmenu')cancel();
   };
   const events=['keydown','vgp_oncancel','vgp_ondirection','vgp_onmenu'];events.forEach(n=>el.addEventListener(n,handle,true));return()=>events.forEach(n=>el.removeEventListener(n,handle,true));
@@ -113,7 +116,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  return <div ref={root} data-steamcord className="sc-root"><style>{steamcordCSS}</style><h2>{name}</h2><Button className="sc-back" onClick={back}>{stack.current.length?<T text="Back"/>:'Back to Quick Menu tabs'}</Button>
  <div ref={body} className="sc-body" onScroll={()=>{if(body.current)atEnd.current=body.current.scrollHeight-body.current.scrollTop-body.current.clientHeight<45;}}>
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {!connected?<><p>{loading?'Connecting to Steamcord...':!available?'Steamcord 1.43.1 is required for these embedded controls.':state?.enabled===false?'Discord is stopped in Steamcord.':state?'Connect your Discord account in Steamcord.':'Steamcord is unavailable. Retry or open its original menu.'}</p>{row('retry','Retry',()=>refreshRef.current())}{row('native','Open original Steamcord / Setup',native)}</>:<>
+ {!connected?<><p>{loading?<LoadingSurface label="Connecting to Steamcord"/>:!available?'Steamcord is included with Game Hub. After a first installation, restart Decky Loader and enable Steamcord in Decky settings.':state?.enabled===false?'Discord is stopped in Steamcord.':state?'Connect your Discord account in Steamcord.':'Steamcord is unavailable. Retry or open its original menu.'}</p>{row('retry','Retry',()=>refreshRef.current())}{row('native','Open original Steamcord / Setup',native)}</>:<>
  {view.kind==='home'&&<><p>Connected as: {state!.me?.name}</p>{row('dms','Direct Messages',()=>go({kind:'dms'}))}{row('servers','Servers / Voice Channels',()=>go({kind:'servers'}))}{row('voice','Current Discord Call',()=>go({kind:'voice'}),state!.voice?.name||'Not in a Discord call')}{row('settings','Steamcord Settings',()=>go({kind:'settings'}))}</>}
  {view.kind==='dms'&&<>{dms.map(c=>row(c.id,c.name,()=>go({kind:'chat',channel:c}),c.call?'Active Discord call':'Direct message',c.avatar))}{!loading&&!dms.length&&<p>No conversations returned by Steamcord.</p>}</>}
  {view.kind==='servers'&&<>{guilds.map(g=>row(g.id,g.name,()=>go({kind:'channels',guild:g}),`${g.channels.length} available channels`,g.avatar))}{!loading&&!guilds.length&&<p>No accessible channels returned by Steamcord.</p>}</>}
@@ -123,7 +126,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  {view.kind==='chat'&&<>{row('older','Load older messages',older,undefined,undefined,busy||!messages.length)}{messages.map(m=><div key={m.id} className="sc-message" data-self={m.authorId===state!.me?.id}><Message data-gh-control="" tabIndex={0} className="sc-bubble"><small>{m.author}</small><span>{m.text||'(Attachment)'}</span>{m.time&&<time>{new Date(m.time).toLocaleString()}</time>}</Message>{m.images.map((src,i)=>row(m.id+':'+i,'View image',()=>go({kind:'image',image:src})))}</div>)}{!loading&&!messages.length&&<p>No loaded messages.</p>}</>}
  {view.kind==='image'&&<img className="sc-image" src={view.image} alt="Discord attachment"/>}
  </>}{loading&&connected&&<p>Refreshing...</p>}</div>
- {view.kind==='chat'&&connected&&<div className="sc-composer"><Input label="Discord message" placeholder="Message" value={draft} onChange={text=>{setDraft(text);if(view.channel)drafts.set(account.current+':'+view.channel.id,text);}} onConfirm={()=>{requestAnimationFrame(()=>move(root.current?.querySelector('input')));}}/><Button className="sc-send" disabled={busy||!draft.trim()} onClick={()=>void send()}><T text="Send"/></Button></div>}</div>;
+ {view.kind==='chat'&&connected&&<div ref={composer} className="sc-composer"><ChatKeyboardInput Target={controls.Message} limit={2000} label="Discord message" placeholder="Message" value={draft} onChange={text=>{setDraft(text);if(view.channel)drafts.set(account.current+':'+view.channel.id,text);}}/><Button className="sc-send" disabled={busy||!draft.trim()} onClick={()=>void send()}><T text="Send"/></Button></div>}</div>;
 }
 function mergeMessages(a:DiscordMessage[],b:DiscordMessage[]){return [...new Map([...a,...b].map(m=>[m.id,m])).values()].sort((x,y)=>BigInt(x.id)<BigInt(y.id)?-1:1);}
 const steamcordCSS=`

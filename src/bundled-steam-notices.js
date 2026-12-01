@@ -1461,6 +1461,7 @@ function send(target, notification) {
                     || directNumber(originalData, ["accountid", "account_id"])
                     || "").trim();
                 const accountId = steamIdToAccountId(steamId);
+                if (accountId > 0 && accountId <= 0xffffffff) payload.avatar_owner = String(76561197960265728n + BigInt(accountId));
                 const rawAvatar = String(payload.image
                     || raw?.avatar_url
                     || raw?.avatarUrl
@@ -1731,7 +1732,7 @@ function cleanupNotificationHook() {
 function notifyGameHubDelivered(payload) {
     const {steam_notification_id, title, body, kind, image} = payload;
     window.dispatchEvent(new CustomEvent("game-hub:playhub-notice", {
-        detail: {id: String(steam_notification_id || ""), title, body, kind, image}
+        detail: {id: String(steam_notification_id || ""), title, body, kind, image, avatarOwner: payload.avatar_owner}
     }));
 }
 

@@ -1,10 +1,14 @@
 // Dock-only silhouettes; social cards retain their original icon renderer.
 export function DockIcon({name}:{name:string}){
+ if(name==='people')return <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="gcc-console-icon" fill="currentColor">
+   <ellipse cx="16" cy="21" rx="14" ry="4.8" fill="none" stroke="currentColor" strokeWidth="2"/>
+   <circle cx="13" cy="9" r="3.7"/><circle cx="21" cy="11" r="2.8"/>
+   <path d="M6.7 20.6v-1.2a6.3 6.3 0 0 1 12.6 0v1.2c-3 .9-9.6.9-12.6 0Zm14.2-.3v-1c0-1.5-.4-3-1.2-4.3 4.3-1.3 7 1.9 6.8 4.8-1.4.4-3.5.6-5.6.5Z"/>
+ </svg>;
  const solid:Record<string,string>={
  home:'M3 10.3 12 2l9 8.3V22h-6v-8H9v8H3Z',
  games:'M6 2h12v2H6ZM4 6h16v2H4ZM2 10h20v12H2Z',
  bell:'M12 2a2 2 0 0 1 2 2v.4c3 .8 4.5 3.3 4.5 6.6v4l2.2 3H3.3l2.2-3v-4c0-3.3 1.5-5.8 4.5-6.6V4a2 2 0 0 1 2-2ZM9.5 20h5a2.5 2.5 0 0 1-5 0Z',
- people:'M10 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm7 1a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM4.5 15v-1a5.5 5.5 0 0 1 11 0v1c-3 1.1-8 1.1-11 0Zm12-4c3-.3 5 1.5 5 4-1 .6-2.5 1-4 1 .3-1.8-.1-3.6-1-5ZM2 12.5v3c0 3.4 20 3.4 20 0v-3c5 8.5-25 8.5-20 0Z',
  sound:'M2 8h5l6-5v18l-6-5H2Z',
  controller:'M6 6h12c2.5 0 3.7 5 4.5 12 .3 3-2.5 3-5.5-1H7c-3 4-5.8 4-5.5 1C2.3 11 3.5 6 6 6Zm.5 3v2h-2v2h2v2h2v-2h2v-2h-2V9Zm9.5 1a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Zm3 3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z',
  profile:'M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM3 22v-2a9 9 0 0 1 18 0v2Z'

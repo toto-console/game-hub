@@ -1,3 +1,4 @@
+import {resumeRunningGame} from '../../resume-running-game';
 import {welcomeReturn} from '../welcome-layout';
 import {OPEN_GAME_HUB_LIBRARY,returnFromGameHubLibrary} from "../native-library";
 import {connectHomeBackBoundary} from '../home-back';
@@ -142,7 +143,7 @@ export function Ps5Shell({ initialTab = "games" }: { initialTab?: TabId }) {
   const backHome=useCallback(()=>returnFromGameHubLibrary(initialTab,path=>Navigation.Navigate(path),()=>setTab('games')),[initialTab]);
   useEffect(()=>{
     const el=root.current;if(!el)return;
-    return connectHomeBackBoundary(el,()=>tab==='games',()=>restoreHomeFocus(el));
+    return connectHomeBackBoundary(el,()=>tab==='games',()=>{if(!resumeRunningGame(el.ownerDocument))restoreHomeFocus(el);});
   },[tab]);
 
   useEffect(()=>{
@@ -184,7 +185,7 @@ export function Ps5Shell({ initialTab = "games" }: { initialTab?: TabId }) {
           e.preventDefault();e.stopPropagation();
           if(tab==='library')backHome();
           else if(tab==='media')setTab('games');
-          else restoreHomeFocus(root.current);
+          else if(!root.current||!resumeRunningGame(root.current.ownerDocument))restoreHomeFocus(root.current);
         }}
         onCancelActionDescription={tab === "games" ? undefined : t.tabGames}
         actionDescriptionMap={{

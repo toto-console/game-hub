@@ -1,3 +1,4 @@
+import {LoadingSurface} from './LoadingSurface';
 import {useEffect,useState,useRef,type ComponentType} from 'react';
 import {callable} from '@decky/api';
 import type {ButtonProps} from './Panel';
@@ -30,7 +31,7 @@ export function PlayerBio({id,Button}:{id:string;Button?:ComponentType<ButtonPro
   return()=>{active=false;clearTimeout(timer);clearTimeout(retry);clearInterval(interval);observer.disconnect();doc.removeEventListener('visibilitychange',refresh);};
  },[id,attempt]);
  return <div ref={root} className="gbs-note gbs-player-bio" aria-label="Player bio" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'18vh',overflowY:'auto'}}>
-  <strong>Bio</strong><p style={{margin:'8px 0 0'}}>{!bio?'Loading bio…':bio.status==='ready'?bio.text:bio.status==='empty'?'No bio added.':bio.status==='private'?'This profile’s bio is not public.':bio.status==='unavailable'?'Steam could not load this bio. Try again or use View profile.':'Waiting for Steam… Retrying automatically.'}</p>
+  <strong>Bio</strong><p style={{margin:'8px 0 0'}}>{!bio||bio.status==='retry'?<LoadingSurface label="Loading bio" size="inline"/>:bio.status==='ready'?bio.text:bio.status==='empty'?'No bio added.':bio.status==='private'?'This profile’s bio is not public.':bio.status==='unavailable'?'Steam could not load this bio. Try again or use View profile.':'Waiting for Steam… Retrying automatically.'}</p>
   {bio?.status==='unavailable'&&<RetryButton className="gbs-button" onClick={()=>setAttempt(value=>value+1)}>Retry bio</RetryButton>}
  </div>;
 }

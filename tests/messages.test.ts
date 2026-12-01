@@ -24,4 +24,14 @@ describe('Steam message adapter',()=>{
  it('checks group permissions at send time',async()=>{const f=fixture(),s=f.bridge.open('group:9:cr3','1');f.group.BCanChat=()=>false;expect(s.read().canSend).toBe(false);await expect(s.send('Hello')).rejects.toThrow('cannot send');});
  it('does not create conversations for nonfriends or malformed IDs',()=>{const f=fixture();expect(()=>f.bridge.friend('123')).toThrow();f.app.FriendStore.GetFriendIfCached=()=>({...f.chat.chat_partner,is_friend:false});expect(()=>f.bridge.friend('76561197960265740')).toThrow();});
  it('fails closed on unavailable host',()=>{expect(()=>createMessagesBridge({}).inbox()).toThrow();});
-});
+ it('activates only the viewed conversation after its newest message is reached',()=>{
+   const f=fixture(),activate=vi.fn();
+   Object.assign(f.chat,{OnActivate:activate});
+   const session=f.bridge.open('friend:12','1');
+   session.read();session.acknowledge?.(99);
+   expect(activate).not.toHaveBeenCalled();
+   session.acknowledge?.(100);
+   expect(activate).toHaveBeenCalledOnce();
+ });
+});
+

@@ -47,7 +47,7 @@ export function safeAvatar(value: unknown): string | undefined {
     if (url.origin === 'https://steamloopback.host' && !url.username && !url.password && !url.search && !url.hash &&
         /^\/clientassets\/avatars\/[a-f0-9]{40}(?:_medium|_full)?\.jpg$/i.test(url.pathname)) return url.href;
 
-    if (url.protocol === 'https:' && ['avatars.steamstatic.com', 'avatars.akamai.steamstatic.com', 'avatars.cloudflare.steamstatic.com'].includes(url.hostname) && !url.username && !url.password) return url.href;
+    if (url.protocol === 'https:' && ['avatars.steamstatic.com', 'avatars.akamai.steamstatic.com', 'avatars.cloudflare.steamstatic.com', 'avatars.fastly.steamstatic.com'].includes(url.hostname) && !url.username && !url.password) return url.href;
 
   } catch { /* Invalid or changed avatar schema: initials remain available. */ }
 

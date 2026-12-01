@@ -3,7 +3,7 @@ export const steamcordVersion='1.43.1';
 type Backend={call:(route:string,plugin:string,method:string,...args:unknown[])=>Promise<unknown>;addEventListener?:(event:string,fn:(data:any)=>void)=>void;removeEventListener?:(event:string,fn:(data:any)=>void)=>void};
 const backend=()=>(window as unknown as {DeckyBackend?:Backend}).DeckyBackend;
 export function steamcordAvailable(){try{const d=decky(),p=d?.plugins.find(p=>p.name==='Steamcord'),s=d?.deckyState.publicState();return !!p&&p.version===steamcordVersion&&typeof p.onDismount==='function'&&!s?.disabledPlugins.some(p=>p.name==='Steamcord');}catch{return false;}}
-const methods=new Set(['get_state','get_dm_channels','get_guilds_vc','get_text_channels','get_messages','send_message','join_vc','toggle_mute','toggle_deafen','disconnect_vc']);
+const methods=new Set(['get_state','get_friends','get_profile','get_dm_channels','get_guilds_vc','get_text_channels','get_messages','send_message','join_vc','toggle_mute','toggle_deafen','disconnect_vc']);
 export async function steamcordCall(method:string,...args:unknown[]){
  if(!steamcordAvailable())throw Error('Steamcord 1.43.1 is not loaded, is disabled, or has changed. Use the original Steamcord menu.');
  if(!methods.has(method)||!backend()?.call)throw Error('This Steamcord integration is unavailable.');
@@ -18,8 +18,18 @@ export const snowflake=(v:unknown):v is string=>typeof v==='string'&&/^\d{1,22}$
 const text=(v:unknown,max=4000)=>typeof v==='string'?v.slice(0,max):'';
 export function discordImage(value:unknown){if(typeof value!=='string')return;try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname))return u.href;}catch{}return;}
 export function discordAvatar(id:string,hash?:string|null,kind='avatars'){if(!snowflake(id)||!hash||!/^[a-zA-Z0-9_]+$/.test(hash))return;return `https://cdn.discordapp.com/${kind}/${id}/${hash}.webp?size=128`;}
-export type DiscordUser={id:string;name:string;avatar?:string;muted:boolean;deafened:boolean;speaking:boolean};
-function user(v:any):DiscordUser{if(!v||!snowflake(v.id))throw Error('Steamcord user data changed.');return {id:v.id,name:text(v.global_name||v.username,120)||'Discord user',avatar:discordImage(v.avatar)||discordAvatar(v.id,v.avatar),muted:v.is_muted===true,deafened:v.is_deafened===true,speaking:v.is_speaking===true};}
+export function discordActivity(person:any):string {
+ const activity=person?.activity;
+ const title=text(activity?.name,120);
+ if(title){
+  const verbs:Record<number,string>={0:'Playing',1:'Streaming',2:'Listening to',3:'Watching',5:'Competing in'};
+  const detail=[text(activity.details,120),activity.type===2?text(activity.state,120):''].filter(Boolean).join(' — ');
+  return [[verbs[activity.type],title].filter(Boolean).join(' '),detail].filter(Boolean).join(' · ');
+ }
+ return [text(person?.custom?.emoji,32),text(person?.custom?.text,160)].filter(Boolean).join(' ');
+}
+export type DiscordUser={id:string;name:string;avatar?:string;activity?:string;streaming?:boolean;camera?:boolean;muted:boolean;deafened:boolean;speaking:boolean};
+function user(v:any):DiscordUser{if(!v||!snowflake(v.id))throw Error('Steamcord user data changed.');return {id:v.id,name:text(v.global_name||v.username,120)||'Discord user',activity:discordActivity(v)||undefined,streaming:v.is_live===true,camera:v.is_video===true,avatar:discordImage(v.avatar)||discordAvatar(v.id,v.avatar),muted:v.is_muted===true,deafened:v.is_deafened===true,speaking:v.is_speaking===true};}
 export type DiscordState={connected:boolean;enabled:boolean;me?:DiscordUser;voice?:{id:string;name:string;guild:string;users:DiscordUser[]}};
 export function parseDiscordState(v:any):DiscordState{if(!v||typeof v.loaded!=='boolean'||typeof v.logged_in!=='boolean')throw Error('Steamcord session data changed.');const connected=v.loaded&&v.logged_in&&v.discord_enabled!==false;return {connected,enabled:v.discord_enabled!==false,me:connected?user(v.me):undefined,voice:connected&&v.vc&&snowflake(v.vc.channel_id)?{id:v.vc.channel_id,name:text(v.vc.channel_name,120),guild:text(v.vc.guild_name,120),users:Array.isArray(v.vc.users)?v.vc.users.map(user):[]}:undefined};}
 export type DiscordChannel={id:string;name:string;avatar?:string;voice?:boolean;guild?:string;participants?:number;call?:boolean};
