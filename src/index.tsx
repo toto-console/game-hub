@@ -28,6 +28,7 @@ import {connectProfileReturn,clearProfileReturn} from './profile-return';
 import {createPlayerSearch} from './player-search';
 import {fetchNoCors,callable,addEventListener as onDeckyEvent,removeEventListener as offDeckyEvent} from '@decky/api';
 import {createFriendManagement} from './friend-management';
+import {offerBundledSteamcord} from './steamcord-adapter';
 import {watchCallMembers} from './discord-party';
 import {showHubPopup} from './playhub-notifications';
 import {createNotificationStore} from './notification-store';
@@ -124,6 +125,7 @@ export default definePlugin(()=>{
 
   const stopGaming=startGamingSession();
   const stopNotices=startBundledNotifications();
+  void offerBundledSteamcord().catch(()=>{});
   const stopAudio=startNavigationAudio();const stopUpdates=startUpdateChecks();
   const stopHome=startHomeModule();
   const stopSoundtracks=startSoundtracks();

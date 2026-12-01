@@ -16,6 +16,11 @@ class Plugin:
     guide_task = None
     speaker_overlay = None
 
+    steamcord_install_offer = None
+
+    async def bundled_steamcord_install(self):
+        return self.steamcord_install_offer
+
     async def update_party_speakers(self, speakers, active=False):
         from party_speakers import SpeakerOverlay
         if self.speaker_overlay is None:
@@ -242,6 +247,13 @@ class Plugin:
         from steamcord_companion import install_companion
         try:
             await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+        except PermissionError:
+            # Some Decky installations reserve the plugins directory for the loader.
+            # Route the same bundled archive through its normal install confirmation.
+            from pathlib import Path
+            from steamcord_companion import DIGEST
+            archive = Path(__file__).resolve().parent / "third_party/steamcord/Steamcord.zip"
+            self.steamcord_install_offer = {"artifact": "file://" + str(archive), "digest": DIGEST}
         except (OSError, ValueError) as error:
             decky.logger.warning(f"Steamcord companion installation failed: {error}")
         from gamehub_ps5_notifications import Notifications

@@ -41,3 +41,11 @@ export type DiscordMessage={id:string;author:string;authorId:string;text:string;
 export function parseMessages(v:unknown):DiscordMessage[]{return list(v).filter(x=>snowflake(x?.id)).map(x=>({id:x.id,author:text(x.author,120)||'Discord user',authorId:text(x.author_id,22),text:text(x.content,8000),time:typeof x.ts==='string'&&Number.isFinite(Date.parse(x.ts))?x.ts:'',images:Array.isArray(x.images)?x.images.map((i:any)=>discordImage(i.url)||discordImage(i.proxy_url)).filter(Boolean).slice(0,8):[]})).sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);}
 const pending=new Set<string>();
 export async function sendDiscordMessage(account:string,channel:string,body:string){if(!snowflake(channel)||!body.trim())throw Error('Enter a message first.');const key=account+':'+channel;if(pending.has(key))throw Error('A message is already being sent.');pending.add(key);try{const state=parseDiscordState(await steamcordCall('get_state'));if(!state.connected||state.me?.id!==account)throw Error('Discord account changed. Reopen Steamcord.');const result=await steamcordCall('send_message',channel,body.trim());if(result!==true)throw Error('Steamcord did not confirm sending. Your draft is preserved; check history before retrying.');}finally{pending.delete(key);}}
+
+export async function offerBundledSteamcord(){
+ const host=(window as any).DeckyBackend;
+ if(!host||decky()?.plugins.some(p=>p.name==='Steamcord'))return;
+ const offer=await host.call('loader/call_plugin_method','Game Base Social','bundled_steamcord_install');
+ if(offer?.artifact&&offer.digest&&!decky()?.plugins.some(p=>p.name==='Steamcord'))
+  await host.call('utilities/install_plugin',offer.artifact,'Steamcord',steamcordVersion,offer.digest,0);
+}

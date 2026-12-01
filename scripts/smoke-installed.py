@@ -1,6 +1,5 @@
 """Exercise the installed backend using disposable Decky directories on the native host."""
 import asyncio
-import hashlib
 import json
 import logging
 import sys

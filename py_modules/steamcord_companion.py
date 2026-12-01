@@ -28,7 +28,7 @@ def install_companion(plugin_dir, settings_dir):
             archive = root / 'third_party/steamcord/Steamcord.zip'
             if hashlib.sha256(archive.read_bytes()).hexdigest() != DIGEST:
                 raise ValueError('Invalid Steamcord companion archive')
-            with TemporaryDirectory(dir=root, prefix='.steamcord-install-') as staging:
+            with TemporaryDirectory(dir=plugins, prefix='.steamcord-install-') as staging:
                 with zipfile.ZipFile(archive) as bundle:
                     bundle.extractall(staging)
                     for entry in bundle.infolist():

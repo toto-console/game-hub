@@ -1,3 +1,5 @@
+import {createTrophyVerifier} from './trophy-notification';
+const verifyTrophy = createTrophyVerifier(id => window.SteamClient.Apps.GetMyAchievementsForApp(id));
 // Steam notification adapter adapted from Playhub Notifications 1.3.1 (MIT).
 // See third_party/playhub-notifications/LICENSE and NOTICE.
 import { callable } from '@decky/api';
@@ -1428,6 +1430,7 @@ function send(target, notification) {
                 payload.image = inferred;
         }
         void (async () => {
+            if (payload.kind === "achievement" && !await verifyTrophy(payload)) return;
             if (payload.kind === "controller") {
                 const className = nativeNotificationClassName(originalData);
                 const nativeConnected = className === "CClientNotificationControllerConnected" || raw?.controller_event === "connected";
