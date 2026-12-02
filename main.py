@@ -130,7 +130,9 @@ class Plugin:
             try:
                 with open(original, "r", encoding="utf-8") as f:
                     stored = json.load(f)
-                return {"dashboard": stored, "active": False}
+                return {"dashboard": stored, "active": True}
+            except FileNotFoundError:
+                return {"active": True}
             except (OSError, ValueError):
                 return {"active": False}
         except Exception as e:

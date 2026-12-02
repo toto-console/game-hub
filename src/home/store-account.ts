@@ -1,13 +1,24 @@
+import {findModuleExport} from '@decky/ui';
 type Service=Record<string,(transport:unknown,request:object)=>Promise<any>>;
 const scopes=new Map<string,Service>();
 function find(key:string, match:(value:any)=>boolean):any{
  if(scopes.has(key))return scopes.get(key);
- const scope=(window as any).DFL?.findModuleScopeByVar(match);
- const value=scope&&Object.values(scope).find(match);
+ const scope=(window as any).DFL?.findModuleScopeByVar?.(match);
+ const value=(scope&&Object.values(scope).find(match)) ?? findModuleExport(match);
  if(!value)throw Error('Steam '+key+' service unavailable');
  scopes.set(key,value as Service);return value;
 }
 export function region(){return find('locale',v=>v?.COUNTRY&&v?.LANGUAGE&&v?.STORE_BASE_URL)}
+export function publicDetailsURL(id:number){
+ const url=new URL('https://store.steampowered.com/api/appdetails');
+ url.searchParams.set('appids',String(id));
+ try{
+  const locale=region();
+  url.searchParams.set('cc',locale.COUNTRY);
+  url.searchParams.set('l',locale.LANGUAGE);
+ }catch{/* Steam supplies its own locale when the client service is unavailable. */}
+ return url.href;
+}
 async function call(group:string,method:string,request:object){
  const pair=group==='Loyalty'?['QueryRewardItems','RedeemPoints']:group==='Query'?['MoreLikeThis','Query']:group==='Discovery'?['GetDiscoveryQueue','GetRecommendedTagsForUser']:group==='Wishlist'?['GetWishlist','AddToWishlist']:group==='Cart'?['GetCart','AddItemsToCart']:['GetItems','GetStoreCategories'];
  const service=find(group,v=>pair.every(k=>typeof v?.[k]==='function'));

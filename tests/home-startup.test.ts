@@ -23,3 +23,24 @@ it('installs the saved Home replacement after a failed first backend request wit
  stop();expect(api.removePatch).toHaveBeenCalledWith('/library/home',expect.any(Function));expect(api.removePatch).toHaveBeenCalledWith('/library',expect.any(Function));
  expect(vi.getTimerCount()).toBe(0);
 });
+
+it('handles Home after the splash and after Big Picture creates a new window',async()=>{
+ vi.useFakeTimers();
+ const {Router}=await import('@decky/ui');
+ const makeWindow=()=>({BrowserWindow:{document},m_history:{location:{pathname:'/startup'},replace:vi.fn(),listen:vi.fn(()=>vi.fn())}});
+ const first=makeWindow(),second=makeWindow();
+ const store={GamepadUIMainWindowInstance:first};
+ Object.assign(Router,{WindowStore:store});
+ api.load.mockResolvedValue({active:true});
+ const stop=startHomeModule();
+ try{
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(first.m_history.replace).not.toHaveBeenCalled();
+  first.m_history.location.pathname='/library/home';
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(first.m_history.replace).toHaveBeenCalledWith('/game-hub/home');
+  store.GamepadUIMainWindowInstance=second;second.m_history.location.pathname='/library/home';
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(second.m_history.replace).toHaveBeenCalledWith('/game-hub/home');
+ }finally{stop();Reflect.deleteProperty(Router,'WindowStore');}
+});

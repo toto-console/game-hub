@@ -12,7 +12,7 @@ import {AccountPage,WishAction} from './AccountPage';
 import {StoreCover} from './StoreCover';
 import {CatalogSearch} from './CatalogSearch';
 import {ProductCommunity} from './ProductCommunity';
-import {addPackage,catalogItems,region,discoveryItems,catalogCapsule,similarGames,wishlistIds} from './store-account';
+import {addPackage,catalogItems,publicDetailsURL,discoveryItems,catalogCapsule,similarGames,wishlistIds} from './store-account';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Focusable,GamepadButton,Navigation,useParams} from '@decky/ui';
 import {MdAccountCircle,MdWallpaper,MdGames,MdVideogameAsset,MdSportsEsports,MdPlayCircleOutline,MdShoppingBag,MdSearch,MdFavoriteBorder,MdShoppingCart,MdMoreHoriz} from 'react-icons/md';
@@ -80,7 +80,7 @@ export function ConsoleStore({motion=true}:{motion?:boolean}){
  const scroller=useRef<HTMLDivElement>(null),anchor=useRef<HTMLElement|null>(null);
  useEffect(()=>{let live=true;void loadStore().then(list=>{if(live)setItems(list)}).catch(()=>{}).finally(()=>{if(live)setLoadingFeatured(false)});void featuredCategories().then(x=>{if(live)setFeeds(x)}).catch(()=>{});return()=>{live=false}},[]);
  useEffect(()=>{let live=true;setDetails(undefined);setArt({});setError('');setMedia('');
- setOffer(undefined);if(product){void catalogItems([{appid:product}]).then(([p])=>{if(live)setOffer(p)}).catch(()=>{});void storeArtwork(product).then(x=>{if(live)setArt(x)});void boundedJSON('https://store.steampowered.com/api/appdetails?appids='+product+'&cc='+encodeURIComponent(region().COUNTRY)+'&l='+encodeURIComponent(region().LANGUAGE)).then(x=>{if(live){const d=x?.[product]?.data;if(d)setDetails(d);else setError('Game details unavailable')}}).catch(()=>{if(live)setError('Steam could not load this game')});}
+ setOffer(undefined);if(product){void catalogItems([{appid:product}]).then(([p])=>{if(live)setOffer(p)}).catch(()=>{});void storeArtwork(product).then(x=>{if(live)setArt(x)});void boundedJSON(publicDetailsURL(product)).then(x=>{if(live){const d=x?.[product]?.data;if(d)setDetails(d);else setError('Game details unavailable')}}).catch(()=>{if(live)setError('Steam could not load this game')});}
  return()=>{live=false}},[product]);
  const mediaAnchor=useRef<HTMLElement|null>(null);
  const closeMedia=()=>{playSound('HideModal');setMedia('');requestAnimationFrame(()=>requestAnimationFrame(()=>focusControl(mediaAnchor.current)))};

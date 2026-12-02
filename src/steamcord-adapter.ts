@@ -2,10 +2,18 @@ import {decky} from './decky-adapter';
 export const steamcordVersion='1.43.1';
 type Backend={call:(route:string,plugin:string,method:string,...args:unknown[])=>Promise<unknown>;addEventListener?:(event:string,fn:(data:any)=>void)=>void;removeEventListener?:(event:string,fn:(data:any)=>void)=>void};
 const backend=()=>(window as unknown as {DeckyBackend?:Backend}).DeckyBackend;
-export function steamcordAvailable(){try{const d=decky(),p=d?.plugins.find(p=>p.name==='Steamcord'),s=d?.deckyState.publicState();return !!p&&p.version===steamcordVersion&&typeof p.onDismount==='function'&&!s?.disabledPlugins.some(p=>p.name==='Steamcord');}catch{return false;}}
+export function steamcordAvailable(){
+ const loader=decky();
+ const disabled=loader?.deckyState?.publicState?.()?.disabledPlugins??[];
+ if(disabled.some(p=>p?.name==='Steamcord'||String(p)==='Steamcord'))return false;
+ const plugin=loader?.plugins?.find(p=>p.name==='Steamcord');
+ // Backend readiness is established by get_state. Decky can omit optional frontend
+ // metadata or register the companion after Game Hub has already mounted.
+ return typeof backend()?.call==='function' && (!plugin?.version || /^v?1(?:\.|$)/.test(plugin.version));
+}
 const methods=new Set(['get_state','get_friends','get_profile','get_dm_channels','get_guilds_vc','get_text_channels','get_messages','send_message','join_vc','toggle_mute','toggle_deafen','disconnect_vc']);
 export async function steamcordCall(method:string,...args:unknown[]){
- if(!steamcordAvailable())throw Error('Steamcord 1.43.1 is not loaded, is disabled, or has changed. Use the original Steamcord menu.');
+ if(!steamcordAvailable())throw Error('Steamcord is disabled or its backend is unavailable.');
  if(!methods.has(method)||!backend()?.call)throw Error('This Steamcord integration is unavailable.');
  const value=await backend()!.call('loader/call_plugin_method','Steamcord',method,...args);
  if(value&&typeof value==='object'&&(value as any).ok===false)throw Error(String((value as any).error||'Steamcord rejected the request.'));

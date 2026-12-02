@@ -28,3 +28,12 @@ it('gates changed versions and blocks overlapping sends',async()=>{
  expect(call.mock.calls.filter(c=>c[2]==='send_message')).toHaveLength(1);
  p.version='2';expect(steamcordAvailable()).toBe(false);
 });
+
+it('opens messages when the companion backend starts before frontend registration',async()=>{
+ vi.stubGlobal('DeckyPluginLoader',{plugins:[],deckyState:{publicState:()=>({})}});
+ const call=vi.fn().mockResolvedValue(session);
+ vi.stubGlobal('DeckyBackend',{call});
+ const {steamcordCall}=await import('../src/steamcord-adapter');
+ expect(parseDiscordState(await steamcordCall('get_state')).connected).toBe(true);
+ expect(call).toHaveBeenCalledWith('loader/call_plugin_method','Steamcord','get_state');
+});

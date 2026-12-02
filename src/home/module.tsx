@@ -89,14 +89,22 @@ export function startHomeModule(){
  const recoverLibrary=()=>{nativeLibraryBypass=true;config={...config};sync();emit();};window.addEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);
  // Steam can finish mounting its initial Home before Decky installs the route patch.
  let settingsReady=false;
- const stopStartupHome=bindWhenReady(()=>Router.WindowStore?.GamepadUIMainWindowInstance,main=>{
-   const history=(main as any).m_history,doc=main.BrowserWindow?.document;
-   if(!settingsReady||!history?.location?.pathname||!doc?.body)return false;
-   if(history.location.pathname===HOME&&config.active&&config.dashboard.enabled&&config.dashboard.ps5Home
-     &&!nativeLibraryBypass&&!originalDashboardActive()&&!doc.querySelector('.gh-home-module')){
-     history.replace(GAME_HUB_HOME);
-   }
- });
+ // Steam can create a different main window when returning from desktop mode.
+ // Observe each history, including the native Home navigation after the initial splash.
+ let boundHistory:any,unlisten:(()=>void)|undefined,scheduled:ReturnType<typeof setTimeout>|undefined;
+ const checkHome=()=>{
+  const main=Router.WindowStore?.GamepadUIMainWindowInstance;
+  const history=(main as any)?.m_history,doc=main?.BrowserWindow?.document;
+  if(history!==boundHistory){
+   unlisten?.();boundHistory=history;
+   unlisten=history?.listen?.(()=>{clearTimeout(scheduled);scheduled=setTimeout(checkHome,0);});
+  }
+  if(settingsReady && history?.location?.pathname?.replace(/\/$/,'')===HOME && doc?.body &&
+     config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&
+     !originalDashboardActive()&&!doc.querySelector('.gh-home-module'))history.replace(GAME_HUB_HOME);
+ };
+ const startupTimer=setInterval(checkHome,1000);
+ const stopStartupHome=()=>{clearInterval(startupTimer);clearTimeout(scheduled);unlisten?.();};
  const stopLoading=loadWhenReady(getSettings,raw=>{config={...initial,...raw,active:raw.active===true,dashboard:withDefaults(raw.dashboard)};config.tileScale=Math.max(.8,Math.min(1.2,Number(config.tileScale)||1));config.gap=Math.max(1,Math.min(4,Number(config.gap)||2));settingsReady=true;sync();status=originalDashboardActive()?'Original PS5 Dashboard remains active. Preview the integrated module before migration.':'Integrated Home is available; enable it after testing the preview.';emit();},()=>{status='Waiting for dashboard preferences. Retrying automatically...';emit();});
  // Decky emits lifecycle changes through its existing state bus; never disable another plugin automatically.
  const bus=(window as any).DeckyPluginLoader?.deckyState?.eventBus;

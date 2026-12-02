@@ -34,13 +34,13 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  useEffect(()=>{
   let live=true,running=false,again=false;const version=++epoch.current;
   const refresh=async()=>{
-   if(running){again=true;return;}running=true;
+   if(running){again=true;return;}running=true;let sessionReady=false;
    try{
     const session=parseDiscordState(await steamcordCall('get_state'));if(!live||version!==epoch.current)return;
     const id=session.me?.id??'';
     if(account.current&&id!==account.current){drafts.clear();histories.current.clear();stack.current=[];account.current=id;setMessages([]);setDMs([]);setGuilds([]);setDraft('');setState(session);setView({kind:'home'});return;}
-    account.current=id;setState(session);
-    if(!session.connected){setDMs([]);setGuilds([]);setMessages([]);return;}
+    account.current=id;setState(session);sessionReady=true;
+    if(!session.connected){setError('');setDMs([]);setGuilds([]);setMessages([]);return;}
     if(view.kind==='dms'){const rows=parseDMs(await steamcordCall('get_dm_channels'));if(live&&version===epoch.current)setDMs(rows);}
     if(view.kind==='servers'||view.kind==='channels'){
      const [a,b]=await Promise.all([steamcordCall('get_text_channels',false),steamcordCall('get_guilds_vc',false)]);
@@ -48,7 +48,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
     }
     if(view.kind==='chat'&&view.channel){const rows=parseMessages(await steamcordCall('get_messages',view.channel.id));if(live&&version===epoch.current)setMessages(old=>mergeMessages(old,rows));}
     if(live&&version===epoch.current)setError('');
-   }catch(e){if(live&&version===epoch.current){setError(e instanceof Error?e.message:'Steamcord is unavailable.');setState(undefined);}}
+   }catch(e){if(live&&version===epoch.current){setError(e instanceof Error?e.message:'Steamcord is unavailable.');if(!sessionReady)setState(undefined);}}
    finally{running=false;if(live&&version===epoch.current){readyView.current=view;setLoading(false);if(again){again=false;void refresh();}}}
   };
   refreshRef.current=()=>void refresh();setLoading(true);void refresh();
@@ -131,7 +131,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
 function mergeMessages(a:DiscordMessage[],b:DiscordMessage[]){return [...new Map([...a,...b].map(m=>[m.id,m])).values()].sort((x,y)=>BigInt(x.id)<BigInt(y.id)?-1:1);}
 const steamcordCSS=`
 .sc-root{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;color:white}.sc-root h2{margin-bottom:1vh!important}.sc-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}.sc-body p{font-size:clamp(11px,1vw,23px);color:#bac9dc}
-.sc-root button{color:white!important;background:#ffffff08!important;border:1px solid #c9dfff25!important;border-radius:.6vw!important;padding:.7vh .6vw!important;font-size:clamp(11px,1.1vw,25px)!important;min-width:0!important;min-height:0!important;box-sizing:border-box!important}.sc-root .sc-row{display:flex!important;align-items:center!important;gap:.7vw!important;width:100%!important;margin:.6vh 0!important;text-align:left!important}.sc-row>span{min-width:0}.sc-row strong{display:block;font-weight:400;overflow-wrap:anywhere}.sc-row small,.sc-member small,.sc-bubble small,.sc-bubble time{display:block;font-size:.8em;opacity:.7}.sc-back{align-self:flex-start;flex-shrink:0;margin-bottom:1vh!important}
+.sc-root button{color:white!important;background:#ffffff08!important;border:1px solid #c9dfff25!important;border-radius:.6vw!important;padding:.7vh .6vw!important;font-size:clamp(11px,1.1vw,25px)!important;min-width:0!important;min-height:0!important;box-sizing:border-box!important}.sc-root .sc-row{display:flex!important;align-items:center!important;gap:.7vw!important;width:100%!important;margin:.6vh 0!important;text-align:left!important}.sc-row>span{min-width:0}.sc-row strong{display:block;font-weight:400;overflow-wrap:anywhere}.sc-row small,.sc-member small,.sc-bubble small,.sc-bubble time{display:block;font-size:.8em;opacity:.7}.sc-root button:is(:focus-visible,.gpfocus){outline:2px solid white!important;background:#344258!important}.sc-root .sc-row{padding:.85em 1em!important;border-radius:.7em!important}.sc-back{align-self:flex-start;flex-shrink:0;margin-bottom:1vh!important}
 .sc-avatar{width:2.3vw;height:2.3vw;min-width:24px;min-height:24px;display:grid;place-items:center;flex-shrink:0;border-radius:50%;background:#22334c}.sc-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.sc-member{display:flex;gap:.7vw;padding:.7vh 0;font-size:1.1vw}.sc-member[data-speaking=true] .sc-avatar{outline:2px solid #30d67a}
 .sc-message{margin:1vh 0;display:flex;flex-direction:column;align-items:flex-start}.sc-message[data-self=true]{align-items:flex-end}.sc-bubble{max-width:95%!important;text-align:left!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}.sc-bubble span{display:block}.sc-composer{display:flex;gap:.5vw;flex-shrink:0;padding-top:1vh;align-items:center}.sc-composer .gbs-text-field{flex:1;min-width:0}.sc-composer input{width:100%;box-sizing:border-box;color:white;font-size:1.1vw}.sc-image{max-width:100%;object-fit:contain}.sc-root button:disabled{opacity:.4!important}
 `;

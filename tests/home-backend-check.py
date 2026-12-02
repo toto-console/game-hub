@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as temp:
     plugin = backend.Plugin()
     async def check():
         seed = await plugin.get_settings()
-        assert seed['active'] is False and seed['dashboard']['radius'] == 17
+        assert seed['active'] is True and seed['dashboard']['radius'] == 17
         assert not own.exists()
         assert await plugin.set_settings(seed)
         assert original_file.read_bytes() == original_bytes
@@ -53,4 +53,4 @@ with tempfile.TemporaryDirectory() as temp:
         (own / 'home-dashboard.json').write_bytes(saved)
         assert await plugin.get_settings() == enabled
     asyncio.run(check())
-print('PASS: inactive migration, isolated persistence, original settings backup and preservation')
+print('PASS: Home migration, isolated persistence, original settings backup and preservation')
