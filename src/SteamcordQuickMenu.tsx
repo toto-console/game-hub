@@ -48,7 +48,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
     }
     if(view.kind==='chat'&&view.channel){const rows=parseMessages(await steamcordCall('get_messages',view.channel.id));if(live&&version===epoch.current)setMessages(old=>mergeMessages(old,rows));}
     if(live&&version===epoch.current)setError('');
-   }catch(e){if(live&&version===epoch.current){setError(e instanceof Error?e.message:'Steamcord is unavailable.');if(!sessionReady)setState(undefined);}}
+   }catch(e){if(live&&version===epoch.current){setError(sessionReady?(e instanceof Error?e.message:'Could not load this view.'):'');if(!sessionReady)setState(undefined);}}
    finally{running=false;if(live&&version===epoch.current){readyView.current=view;setLoading(false);if(again){again=false;void refresh();}}}
   };
   refreshRef.current=()=>void refresh();setLoading(true);void refresh();
@@ -116,7 +116,7 @@ export function SteamcordQuickMenu({controls,native,rail,drafts}:{controls:Contr
  return <div ref={root} data-steamcord className="sc-root"><style>{steamcordCSS}</style><h2>{name}</h2><Button className="sc-back" onClick={back}>{stack.current.length?<T text="Back"/>:'Back to Quick Menu tabs'}</Button>
  <div ref={body} className="sc-body" onScroll={()=>{if(body.current)atEnd.current=body.current.scrollHeight-body.current.scrollTop-body.current.clientHeight<45;}}>
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {!connected?<><p>{loading?<LoadingSurface label="Connecting to Steamcord"/>:!available?'Steamcord is included with Game Hub. After a first installation, restart Decky Loader and enable Steamcord in Decky settings.':state?.enabled===false?'Discord is stopped in Steamcord.':state?'Connect your Discord account in Steamcord.':'Steamcord is unavailable. Retry or open its original menu.'}</p>{row('retry','Retry',()=>{void offerBundledSteamcord().catch(()=>{});refreshRef.current();})}{row('native','Open original Steamcord / Setup',native)}</>:<>
+ {!connected?<><p>{loading?<LoadingSurface label="Connecting to Steamcord"/>:!available?'Steamcord is included with Game Hub. After a first installation, restart Decky Loader and enable Steamcord in Decky settings.':state?.enabled===false?'Discord is stopped in Steamcord.':state?'Connect your Discord account in Steamcord.':'Waiting for Steamcord. On a fresh install, accept Decky’s companion install prompt or restart Decky Loader.'}</p>{row('retry','Retry',()=>{void offerBundledSteamcord().catch(()=>{});refreshRef.current();})}{row('native','Open original Steamcord / Setup',native)}</>:<>
  {view.kind==='home'&&<><p>Connected as: {state!.me?.name}</p>{row('dms','Direct Messages',()=>go({kind:'dms'}))}{row('servers','Servers / Voice Channels',()=>go({kind:'servers'}))}{row('voice','Current Discord Call',()=>go({kind:'voice'}),state!.voice?.name||'Not in a Discord call')}{row('settings','Steamcord Settings',()=>go({kind:'settings'}))}</>}
  {view.kind==='dms'&&<>{dms.map(c=>row(c.id,c.name,()=>go({kind:'chat',channel:c}),c.call?'Active Discord call':'Direct message',c.avatar))}{!loading&&!dms.length&&<p>No conversations returned by Steamcord.</p>}</>}
  {view.kind==='servers'&&<>{guilds.map(g=>row(g.id,g.name,()=>go({kind:'channels',guild:g}),`${g.channels.length} available channels`,g.avatar))}{!loading&&!guilds.length&&<p>No accessible channels returned by Steamcord.</p>}</>}

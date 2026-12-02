@@ -248,16 +248,18 @@ class Plugin:
         self._require_platform()
         from steamcord_companion import install_companion
         try:
-            await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+            created = await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
         except PermissionError:
-            # Some Decky installations reserve the plugins directory for the loader.
-            # Route the same bundled archive through its normal install confirmation.
+            created = True
+        except (OSError, ValueError) as error:
+            created = False
+            decky.logger.warning(f"Steamcord companion installation failed: {error}")
+        if created:
+            # A cold-start Decky scan can finish before the companion directory appears.
             from pathlib import Path
             from steamcord_companion import DIGEST
             archive = Path(__file__).resolve().parent / "third_party/steamcord/Steamcord.zip"
             self.steamcord_install_offer = {"artifact": "file://" + str(archive), "digest": DIGEST}
-        except (OSError, ValueError) as error:
-            decky.logger.warning(f"Steamcord companion installation failed: {error}")
         from gamehub_ps5_notifications import Notifications
         self.notices = Notifications(decky.DECKY_PLUGIN_RUNTIME_DIR, decky.logger)
         if os.name == "nt":

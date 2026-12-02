@@ -15,6 +15,7 @@ def install_companion(plugin_dir, settings_dir):
     target = plugins / 'Steamcord'
     if marker.exists():
         return
+    created = False
     if not target.exists():
         # Decky installations can use a directory name different from the plugin name.
         import json
@@ -35,5 +36,7 @@ def install_companion(plugin_dir, settings_dir):
                         if not entry.is_dir() and entry.external_attr >> 16 & 0o111:
                             os.chmod(Path(staging) / entry.filename, 0o755)
                 Path(staging, 'Steamcord').rename(target)
+                created = True
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
+    return created

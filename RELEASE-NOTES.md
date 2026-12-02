@@ -11,4 +11,6 @@ Install the ZIP matching your operating system and Steam client channel through 
 - Store game details can load when optional Decky discovery helpers are missing. Store artwork displays at its final size.
 - Steamcord Quick Menu can connect before Decky finishes loading companion metadata. The companion is included in every package.
 
-Live Steam Stable and SteamOS/Bazzite hardware validation is pending.
+Windows Steam Stable needs a compatible Stable Decky loader. The Beta Decky 4.0.0-pre1 frontend failed to initialize on the Stable client during testing. If Decky is missing after switching Steam channels, start the matching loader in Playhub.
+
+SteamOS and Bazzite hardware validation is pending.
