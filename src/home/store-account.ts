@@ -39,6 +39,7 @@ export async function setWish(appid:number,wanted:boolean){
 }
 export const readCart=async()=>(await call('Cart','GetCart',{user_country:region().COUNTRY})).cart.line_items||[];
 export const addPackage=(packageid:number)=>call('Cart','AddItemsToCart',{items:[{packageid}],user_country:region().COUNTRY});
+export const addBundle=(bundleid:number)=>call('Cart','AddItemsToCart',{items:[{bundleid}],user_country:region().COUNTRY});
 export const removeLine=(line_item_id:string)=>call('Cart','RemoveItemFromCart',{line_item_id,user_country:region().COUNTRY});
 export async function catalogItems(ids:object[],reviews=false,basicInfo=false){
  const locale=region(),rows:any[]=[];

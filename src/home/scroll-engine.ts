@@ -12,7 +12,7 @@ export function createScrollAxis(axis:'x'|'y',rate:number,motionAllowed:(el:HTML
  function step(now:number){
   const el=element,win=el?.ownerDocument.defaultView;
   if(!el?.isConnected||!win){stop();return;}
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   const offset=position-target,drive=velocity+rate*offset,decay=Math.exp(-rate*dt);
   position=target+(offset+drive*dt)*decay;
   velocity=(velocity-rate*drive*dt)*decay;

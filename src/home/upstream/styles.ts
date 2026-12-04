@@ -305,13 +305,15 @@ export const PS5_CSS = `
   text-shadow: 0 1px 6px rgba(0,0,0,0.85);
   transform: translate3d(0, -0.8vh, 0); transition: opacity 200ms ease, transform 260ms ease;
 }
-.ghd-tile-home .ghd-steam-era {
+.ghl-grid .ghd-steam-era, .ghd-tile-home .ghd-steam-era {
   display: inline-block; vertical-align: .12em; margin-inline-end: .5em;
   padding: .09em .55em; border: 1px solid transparent; border-radius: .25em;
   background: #fff; color: #101115; font-size: .64em; line-height: 1.25;
   font-weight: 600; letter-spacing: .09em; text-shadow: none;
 }
-.ghd-tile-home .ghd-steam-era[data-era="classic"] {
+.ghl-grid .ghd-steam-era {display:block;width:max-content;margin-bottom:.45em;font-size:.78em}
+.ghl-grid .ghd-tile:is(:hover,:focus-visible) .ghd-tile-name {opacity:1}
+.ghl-grid .ghd-steam-era[data-era="classic"], .ghd-tile-home .ghd-steam-era[data-era="classic"] {
   background: #08090b; color: #fff; border-color: #ffffff50; font-weight: 400;
 }
 .ghd-tile-home.ghd-selected .ghd-tile-name, .ghd-tile-home.ghd-focused .ghd-tile-name {

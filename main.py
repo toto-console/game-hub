@@ -21,6 +21,33 @@ class Plugin:
     async def bundled_steamcord_install(self):
         return self.steamcord_install_offer
 
+    async def current_roblox_player(self, previous):
+        if os.name != "nt":
+            return None
+        import winreg
+        from pathlib import Path
+        from re import fullmatch, match, IGNORECASE
+        versions = Path(os.environ["LOCALAPPDATA"]) / "Roblox" / "Versions"
+
+        def official(path):
+            return (path.parent.parent == versions
+                    and fullmatch(r"version-[0-9a-f]+", path.parent.name, IGNORECASE)
+                    and path.name.lower() == "robloxplayerbeta.exe")
+
+        if not official(Path(previous.strip('"'))):
+            return None
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\roblox\shell\open\command") as key:
+                command = winreg.QueryValueEx(key, "")[0]
+            executable = match(r'^"([^"]+)"', command)
+            if executable:
+                player = Path(executable[1])
+                if official(player) and player.is_file():
+                    return str(player)
+        except OSError:
+            pass
+        return None
+
     async def update_party_speakers(self, speakers, active=False):
         from party_speakers import SpeakerOverlay
         if self.speaker_overlay is None:
@@ -109,6 +136,10 @@ class Plugin:
             return await self.store_appearance_adapter.update(str(url), options if isinstance(options, dict) else {})
         except Exception:
             return {'applied': False, 'reason': 'Store theme resources unavailable; native Steam remains available'}
+
+    async def profile_cover_ready(self, owner, url, id, src):
+        if self.store_appearance_adapter:
+            await self.store_appearance_adapter.deliver_cover(owner, url, id, src)
 
     async def hltb_times(self, appid: int, name: str) -> dict | None:
         """HowLongToBeat times (in seconds) for a game, or None if it isn't found."""
@@ -247,8 +278,17 @@ class Plugin:
     async def _main(self):
         self._require_platform()
         from steamcord_companion import install_companion
+        installed_here = False
         try:
-            created = await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+            for attempt in range(4):
+                try:
+                    created = await asyncio.to_thread(install_companion, os.path.dirname(__file__), decky.DECKY_PLUGIN_SETTINGS_DIR)
+                    installed_here = bool(created)
+                    break
+                except PermissionError:
+                    if attempt == 3:
+                        raise
+                    await asyncio.sleep(0.5 * (2 ** attempt))
         except PermissionError:
             created = True
         except (OSError, ValueError) as error:
@@ -259,7 +299,7 @@ class Plugin:
             from pathlib import Path
             from steamcord_companion import DIGEST
             archive = Path(__file__).resolve().parent / "third_party/steamcord/Steamcord.zip"
-            self.steamcord_install_offer = {"artifact": "file://" + str(archive), "digest": DIGEST}
+            self.steamcord_install_offer = {"artifact": "file://" + str(archive), "digest": DIGEST, "installedHere": installed_here}
         from gamehub_ps5_notifications import Notifications
         self.notices = Notifications(decky.DECKY_PLUGIN_RUNTIME_DIR, decky.logger)
         if os.name == "nt":

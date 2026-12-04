@@ -1,3 +1,4 @@
+import {profileCover} from './home/StoreCover';
 import {startGamingSession} from './gaming-session';
 import {packagePlatformAllowed} from './package-platform';
 import {setOverlayInitialization} from './center-diagnostics';
@@ -16,7 +17,7 @@ import {connectDesktopCenterFallback,supportsDesktopCenter} from './desktop-cent
 import {openMediaManager} from './MediaManager';
 import {connectStoreAppearance,type StoreOptions,type StoreResult} from './store-appearance';
 import {connectFullscreenWeb,openGameHubWeb,restoreOriginalWeb,setWebOwnerResolver,type WebWindow} from './fullscreen-web';
-import {exitGameAndConfirm} from './game-exit';
+import {exitGameAndConfirm,showExitedGame} from './game-exit';
 import {GAME_HUB_LIBRARY,openGameHubLibrary} from './home/native-library';
 import {connectFocusGloss} from './focus-gloss';
 import {startSoundtracks} from './themedeck-adapter';
@@ -28,7 +29,7 @@ import {connectProfileReturn,clearProfileReturn} from './profile-return';
 import {createPlayerSearch} from './player-search';
 import {fetchNoCors,callable,addEventListener as onDeckyEvent,removeEventListener as offDeckyEvent} from '@decky/api';
 import {createFriendManagement} from './friend-management';
-import {offerBundledSteamcord} from './steamcord-adapter';
+import {startBundledSteamcord} from './steamcord-adapter';
 import {watchCallMembers} from './discord-party';
 import {showHubPopup} from './playhub-notifications';
 import {createNotificationStore} from './notification-store';
@@ -125,7 +126,7 @@ export default definePlugin(()=>{
 
   const stopGaming=startGamingSession();
   const stopNotices=startBundledNotifications();
-  void offerBundledSteamcord().catch(()=>{});
+  const stopCompanion=startBundledSteamcord();
   const stopAudio=startNavigationAudio();const stopUpdates=startUpdateChecks();
   const stopHome=startHomeModule();
   const stopSoundtracks=startSoundtracks();
@@ -206,8 +207,10 @@ export default definePlugin(()=>{
   const goHome=(instance:any,navigate:()=>void)=>{rememberHomeGame(instance?.BrowserWindow?.document,Number(instance?.params?.appid??center.currentAppId??Router.MainRunningApp?.appid));const helper=homeFocus.get(instance?.BrowserWindow?.document);if(helper)helper.navigate(navigate);else navigate();};
   const actions:CenterActions={
     exitGame:async()=>{
-      await exitGameAndConfirm(Router,(window as any).SteamClient,center.currentAppId,id=>(window as any).appStore?.GetAppOverviewByAppID(id));
+      const id=Number(center.currentAppId);
+      await exitGameAndConfirm(Router,(window as any).SteamClient,id,appid=>(window as any).appStore?.GetAppOverviewByAppID(appid));
       center.close(false);
+      showExitedGame(Router.WindowStore?.GamepadUIMainWindowInstance,id);
     },
     hub:(tab,conversation,friend)=>{if(!registered)throw Error('Game Hub route is unavailable.');entryRequest={tab,conversation,friend,serial:entryRequest.serial+1};requestListeners.forEach(fn=>fn());const main=Router.WindowStore?.GamepadUIMainWindowInstance as unknown as {LocationPathName?:string};if(main?.LocationPathName!==ROUTE)Navigation.Navigate(ROUTE);},
     home:()=>goHome(Router.WindowStore?.GamepadUIMainWindowInstance,()=>Navigation.Navigate('/game-hub/home')),games:()=>openGameHubLibrary(path=>Navigation.Navigate(path)),
@@ -256,8 +259,10 @@ export default definePlugin(()=>{
     };
     const navigate=(path:string)=>instance.Navigate(path);
     const exitGame=async()=>{
-      await exitGameAndConfirm(Router,(window as any).SteamClient,store.currentAppId,id=>(window as any).appStore?.GetAppOverviewByAppID(id));
+      const id=Number(store.currentAppId);
+      await exitGameAndConfirm(Router,(window as any).SteamClient,id,appid=>(window as any).appStore?.GetAppOverviewByAppID(appid));
       store.close(false);
+      showExitedGame(Router.WindowStore?.GamepadUIMainWindowInstance,id);
     };
     const localActions:CenterActions={...actions,exitGame,
       home:()=>goHome(instance,()=>navigate('/game-hub/home')),games:()=>openGameHubLibrary(navigate),
@@ -364,7 +369,7 @@ export default definePlugin(()=>{
           const returnToProfile=()=>{if(returned)return;returned=true;overlayContexts.get(instance as OverlayWindow)?.store.close(false);};
           instance.BrowserWindow.document.dispatchEvent(new CustomEvent('game-hub:profile-message',{detail:{conversation,returnToProfile}}));
         }
-      });
+      },profileCover,(url,id,src)=>callable<[owner:string,url:string,id:number,src:string],void>('profile_cover_ready')(owner,url,id,src));
       webAdapters.add(adapter);
       const store=connectStoreAppearance(instance as unknown as WebWindow,()=>settings,(url,options)=>storeApply(url,{...options,owner}),replacePatch,callOriginal,(result,url)=>{adapter.appearance(url||'',result.applied);storeStatus=result;listeners.forEach(fn=>fn());});
       storeAdapters.add(store);
@@ -422,7 +427,7 @@ export default definePlugin(()=>{
 
   }
 
-  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
+  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopCompanion();stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
 
 });
 

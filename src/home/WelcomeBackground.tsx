@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {WelcomeSettings} from './welcome-layout';
 import {heroUrls,type App} from './upstream/steam';
 import {motionAllowed} from '../focus-motion';
+import {isStock,stockURL,stockMoves} from './welcome-stock';
 import {welcomeCSS} from './welcome-style';
 function Media({src,animate}:{src:string;animate:boolean}){
  const video=useRef<HTMLVideoElement>(null),canvas=useRef<HTMLCanvasElement>(null);const [failed,setFailed]=useState(false),[frozen,setFrozen]=useState(false);
@@ -33,6 +34,6 @@ export function WelcomeBackground({settings,app,home=false,hidden=false,active=t
   <div ref={root} hidden={!active||(!home&&hidden)} data-shown={!hidden} data-motion={!settings.reducedMotion}
    onTransitionEnd={e=>{if(e.target===e.currentTarget&&e.propertyName==='opacity'&&hidden)setExitingMedia(false);}}
    className={`ghw-background ${home?'ghw-home-background':''} ${settings.background==='existing'?'ghw-existing':''}`} aria-hidden="true">
-   {bg?(showMedia&&<Media src={bg} animate={animate}/>):<div className="ghw-sculpture"><i/><b/><em/></div>}
+   {isStock(settings.background)?<img alt="" className="ghw-stock" data-moving={animate&&active&&visible&&!hidden&&stockMoves(settings.background)} src={stockURL(settings.background)}/>:bg?(showMedia&&<Media src={bg} animate={animate}/>):<div className="ghw-sculpture"><i/><b/><em/></div>}
   </div></>;
 }

@@ -1,0 +1,26 @@
+{
+  "petit planet": {
+    "cover": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/08/22/6d891c8beb3aee573fbad783f503dfb7_2267861792204611513.png",
+    "hero": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/10/28/a1d7f211a853e70805b210aa3763e220_983643163063817625.webp"
+  },
+  "honkai nexus anima": {
+    "cover": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/08/12/356849332cbe527d01ba2c0cc9793474_1116474856850947086.png",
+    "hero": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/11/04/bafbaf387d2533dfb069da7809864727_5418969358916902485.webp"
+  },
+  "honkai star rail": {
+    "cover": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/05/14/4cc51f558225dba65cc875ecd642cfe2_3953701878866583418.png",
+    "hero": "https://fastcdn.hoyoverse.com/static-resource-v2/2026/11/06/ce3ebbe8a36cd9d322f90b5e0d27d4c4_6660291566541028859.webp"
+  },
+  "zenless zone zero": {
+    "cover": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/09/02/db01dfe29c36a283b774d295b2322b54_5536403786224870636.png",
+    "hero": "https://fastcdn.hoyoverse.com/static-resource-v2/2026/11/26/d137d41f1794bde4dbcde6e1444ae5f7_1030332267945996708.webp"
+  },
+  "honkai impact 3rd": {
+    "cover": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/04/15/3526a039dddb4c8ca9d1083555f5781b_4729383009549904194.png",
+    "hero": "https://launcher-webstatic.hoyoverse.com/launcher-public/2026/09/22/cab120fbad156f12acb3551f4364080c_658193594050587593.webp"
+  },
+  "genshin impact": {
+    "cover": "https://fastcdn.hoyoverse.com/static-resource-v2/2024/05/30/2e81b12276a2260c10133124e6ead00e_127960437642481968.png",
+    "hero": "https://fastcdn.hoyoverse.com/static-resource-v2/2026/10/23/92a99b0d88182fd97689c8c81dbec67e_6154809768361721148.webp"
+  }
+}

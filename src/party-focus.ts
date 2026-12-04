@@ -13,7 +13,7 @@ export function usePartyFocus(view:string,keyboard?:KeyboardBridge){
   const remember=(target:HTMLElement)=>{const row=target.closest<HTMLElement>('.gbs-button');if(row&&left()?.contains(row)){saved.current.set(view,{key:row.querySelector<HTMLElement>('[data-party-key]')?.dataset.partyKey,index:rows().indexOf(row),top:list()?.scrollTop??0});}};
   const focused=(e:Event)=>{
    const target=e.target as HTMLElement,row=target.closest<HTMLElement>('.gbs-party-row'),container=list();
-   if(view==='picker'&&row&&container?.contains(row)){
+   if(row&&container?.contains(row)){
     const bounds=container.getBoundingClientRect(),item=row.getBoundingClientRect();
     if(item.top<bounds.top+6)container.scrollTop-=bounds.top+6-item.top;
     else if(item.bottom>bounds.bottom-6)container.scrollTop+=item.bottom-(bounds.bottom-6);
@@ -47,11 +47,15 @@ export function usePartyFocus(view:string,keyboard?:KeyboardBridge){
     e.preventDefault();e.stopImmediatePropagation();
     focusControl(filters[Math.min(lastFilter.current,filters.length-1)]);return;
    }
+   const index=friendRows.findIndex(row=>row.contains(target));
+   if((up||down)&&index>=0&&friendRows[index+(down?1:-1)]){
+    e.preventDefault();e.stopImmediatePropagation();focusControl(friendRows[index+(down?1:-1)]);return;
+   }
    if((b===12||key==='ArrowRight')&&left()?.contains(target)){
     remember(target);next=el.querySelector('[data-party-primary]')?.closest<HTMLElement>('.gbs-button');
    }else if((b===11||key==='ArrowLeft')&&target.closest('.gbs-party-side')){
     const old=saved.current.get(view),all=rows();next=all.find(r=>r.querySelector<HTMLElement>('[data-party-key]')?.dataset.partyKey===old?.key&&old?.key!==undefined)??all[old?.index??0]??all[0];
-   }else if(e.type==='vgp_onmenu'&&target.closest('.gbs-party-row')?.querySelector('[data-member]')){
+   }else if(e.type==='vgp_onmenu'&&target.closest('.gbs-party-row')?.querySelector('[data-member],[data-party-self]')){
     e.preventDefault();e.stopImmediatePropagation();if(!(e as CustomEvent).detail?.is_repeat)target.closest<HTMLElement>('.gbs-button')?.click();return;
    }
    if(next){e.preventDefault();e.stopImmediatePropagation();const top=saved.current.get(view)?.top;focusControl(next);if(left()?.contains(next)&&list()&&top!==undefined)list()!.scrollTop=top;}

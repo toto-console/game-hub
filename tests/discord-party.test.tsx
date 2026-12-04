@@ -1,4 +1,4 @@
-import {cleanup,render,screen,fireEvent} from '@testing-library/react';
+import {act,cleanup,render,screen,fireEvent} from '@testing-library/react';
 import {afterEach,expect,it,vi} from 'vitest';
 import {PartyView} from '../src/PartyView';
 import {browserControls} from '../preview/controls';
@@ -6,6 +6,8 @@ import {useDiscordParty} from '../src/discord-party';
 import {parseDiscordState,steamcordCall} from '../src/steamcord-adapter';
 import type {SocialBridge} from '../src/model';
 
+const menu=vi.hoisted(()=>vi.fn());
+vi.mock('@decky/ui',()=>({Menu:'div',MenuItem:'button',showContextMenu:menu}));
 vi.mock('../src/discord-party',()=>({useDiscordParty:vi.fn()}));
 vi.mock('../src/steamcord-adapter',async importOriginal=>({
  ...await importOriginal<typeof import('../src/steamcord-adapter')>(),
@@ -45,4 +47,27 @@ it('reads activity from a voice participant profile outside the friends list',as
  render(<PartyView bridge={{} as SocialBridge} controls={browserControls} registerBack={()=>{}}
   onParent={()=>{}} onMessage={()=>{}} liveFriends={false} onGroupMessage={()=>{}}/>);
  expect(await screen.findByText('Playing Portal 2')).toBeTruthy();
+});
+
+it('opens personal call controls on Select or Start only from the local row',async()=>{
+ vi.mocked(steamcordCall).mockImplementation(async(method,id)=>method==='get_profile'?{id,username:'discord_handle',global_name:'Discord display name'}:undefined);
+ vi.mocked(useDiscordParty).mockReturnValue(parseDiscordState({loaded:true,logged_in:true,
+  me:{id:'1',username:'Owner'},vc:{channel_id:'7',users:[{id:'1',username:'Owner'}]}}));
+ render(<PartyView bridge={{} as SocialBridge} controls={browserControls} registerBack={()=>{}}
+  onParent={()=>{}} onMessage={()=>{}} liveFriends={false} onGroupMessage={()=>{}}/>);
+ const row=screen.getByText(/Owner · You/).closest('button')!;
+ expect(screen.queryByText('Mute microphone')).toBeNull();
+ fireEvent.click(row);
+ fireEvent(row,new CustomEvent('vgp_onmenu',{bubbles:true,cancelable:true,detail:{}}));
+ expect(menu).toHaveBeenCalledTimes(2);
+ for(const [popup,anchor] of menu.mock.calls){
+  expect(anchor).toBe(row);
+  expect(popup.props.children[1].props.children).toBe('Mute microphone');
+  expect(popup.props.children[0].props.children.join('')).toMatch(/In-game speaker overlay/);
+ }
+ await act(async()=>menu.mock.calls[1][0].props.children[2].props.onSelected());
+ expect(await screen.findByText('@discord_handle')).toBeTruthy();
+ expect(screen.getByText('Discord display name · You')).toBeTruthy();
+ fireEvent.click(screen.getByText('Back to participants'));
+ expect(screen.getByText(/Owner · You/)).toBeTruthy();
 });

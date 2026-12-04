@@ -1,11 +1,11 @@
-## Game Hub downloads · 0.13.1
+## Game Hub downloads · 0.13.2
 
 Choose the ZIP for your Steam installation. Install it with Decky’s **Install Plugin from ZIP** option.
 
-- [Windows · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.1/Game-Hub-0.13.1-Windows-Steam-Stable-x64.zip)
-- [Windows · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.1/Game-Hub-0.13.1-Windows-Steam-Beta-x64.zip)
-- [SteamOS / Bazzite · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.1/Game-Hub-0.13.1-SteamOS-Bazzite-Steam-Stable-x64.zip)
-- [SteamOS / Bazzite · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.1/Game-Hub-0.13.1-SteamOS-Bazzite-Steam-Beta-x64.zip)
+- [Windows · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-Windows-Steam-Stable-x64.zip)
+- [Windows · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-Windows-Steam-Beta-x64.zip)
+- [SteamOS / Bazzite · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-SteamOS-Bazzite-Steam-Stable-x64.zip)
+- [SteamOS / Bazzite · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-SteamOS-Bazzite-Steam-Beta-x64.zip)
 
 All four include the same Home, Library, Store and Control Center. Windows displays PS5 notifications through its bundled overlay. SteamOS and Bazzite use Decky’s in-client popup and bundled sound cues. Display mode selection on Linux opens Steam display settings. Linux hardware verification is pending.
 

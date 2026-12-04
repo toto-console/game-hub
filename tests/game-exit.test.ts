@@ -1,5 +1,5 @@
 import {it,expect,vi,afterEach} from 'vitest';
-import {requestGameExit,exitGameAndConfirm} from '../src/game-exit';
+import {requestGameExit,exitGameAndConfirm,showExitedGame} from '../src/game-exit';
 it('uses Steam GetGameID when there is no public gameid field',async()=>{const TerminateApp=vi.fn();await requestGameExit({RunningApps:[{appid:42,app_type:1,GetGameID:()=> '42'}]},{Apps:{TerminateApp}},42);expect(TerminateApp).toHaveBeenCalledExactlyOnceWith('42',false);});
 it('preserves the full shortcut identity instead of truncating it to appid',async()=>{const appid=3706888855,gameid=((BigInt(appid)<<32n)|0x02000000n).toString(),TerminateApp=vi.fn();await requestGameExit({RunningApps:[{appid,app_type:1073741824,m_gameid:gameid,GetGameID:()=>String(appid)}]},{Apps:{TerminateApp}},appid);expect(TerminateApp).toHaveBeenCalledWith(gameid,false);});
 it('never exits a different game or a stale overlay target',async()=>{const TerminateApp=vi.fn();await expect(requestGameExit({RunningApps:[{appid:41,app_type:1}]},{Apps:{TerminateApp}},42)).rejects.toThrow('no longer');expect(TerminateApp).not.toHaveBeenCalled();});
@@ -40,3 +40,13 @@ it('rejects duplicate requests and permits retry after rejection',async()=>{
 });
 
 it('avoids the confirmed Endfield external-exit hang without terminating it',async()=>{const TerminateApp=vi.fn();await expect(requestGameExit({RunningApps:[{appid:4732690,app_type:1}]},{Apps:{TerminateApp}},4732690)).rejects.toThrow('own Quit');expect(TerminateApp).not.toHaveBeenCalled();});
+
+it('opens the confirmed game in the surviving main window exactly when needed',()=>{
+ const main={LocationPathName:'/game-hub/home',Navigate:vi.fn()};
+ showExitedGame(main,123);
+ expect(main.Navigate).toHaveBeenCalledWith('/game-hub/post-game/123');
+ main.LocationPathName='/game-hub/post-game/123';
+ showExitedGame(main,123);
+ showExitedGame(main,NaN);
+ expect(main.Navigate).toHaveBeenCalledTimes(1);
+});

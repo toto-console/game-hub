@@ -30,6 +30,11 @@ if "createTrophyVerifier" not in source:
     changes["function send(target, notification) {"] = helper + "\nconst verifyTrophy = createTrophyVerifier(id => window.SteamClient.Apps.GetMyAchievementsForApp(id));\nfunction send(target, notification) {"
     boundary = '        void (async () => {\n            if (payload.kind === "controller")'
     changes[boundary] = boundary.replace('            if', '            if (payload.kind === "achievement" && !await verifyTrophy(payload)) return;\n            if')
+if "function steamcordNoticeAvatar" not in source:
+    avatar_helper = (Path(__file__).resolve().parents[1] / "src/steamcord-notice-avatar.js").read_text(encoding="utf8").replace("export function", "function", 1)
+    source = source.replace("function send(target, notification) {", avatar_helper + "\nfunction send(target, notification) {")
+    boundary = '        const payload = makeDisplayPayload(String(target?.strTest || ""), raw, notification);'
+    changes[boundary] = boundary + '\n        const callerAvatar = steamcordNoticeAvatar(directString(originalData, ["steamid_sender", "steamid"]) || raw.steamid_sender || raw.steamid, window.friendStore);\n        if (callerAvatar) payload.image = callerAvatar;'
 for original, replacement in changes.items():
     if source.count(original) != 1:
         raise SystemExit("Unrecognized notification bundle")

@@ -32,6 +32,7 @@ $win.Content=$stack
 $handle=(New-Object Windows.Interop.WindowInteropHelper($win)).EnsureHandle()
 $style=[SpeakerWindow]::GetWindowLong($handle,-20)
 [void][SpeakerWindow]::SetWindowLong($handle,-20,($style -bor 0x080000A0))
+$portraits=@{}
 $script:last=''
 $script:lastScreen=''
 function MoveToActiveScreen {
@@ -68,11 +69,18 @@ $timer.Add_Tick({
    $initial=New-Object Windows.Controls.TextBlock
    $initial.Text=([string]$person.name).Substring(0,[Math]::Min(1,$text.Text.Length));$initial.Foreground='White';$initial.HorizontalAlignment='Center';$initial.VerticalAlignment='Center';$circle.Child=$initial
    if($person.avatar){
+    try {
     $photo=New-Object Windows.Shapes.Ellipse
-    $photo.Fill=New-Object Windows.Media.ImageBrush([Windows.Media.Imaging.BitmapImage]::new([uri]$person.avatar))
+    $address=[string]$person.avatar
+    if(!$portraits.ContainsKey($address)){
+     if($portraits.Count -ge 128){$portraits.Clear()}
+     $portraits[$address]=[Windows.Media.Imaging.BitmapImage]::new([uri]$address)
+    }
+    $photo.Fill=[Windows.Media.ImageBrush]::new($portraits[$address])
     $photo.Fill.Stretch='UniformToFill'
     $layers=New-Object Windows.Controls.Grid;$circle.Child=$null
     [void]$layers.Children.Add($initial);[void]$layers.Children.Add($photo);$circle.Child=$layers
+    } catch { $circle.Child=$initial }
    }
    [void]$line.Children.Add($circle);[void]$line.Children.Add($text);$card.Child=$line;[void]$stack.Children.Add($card)
   }

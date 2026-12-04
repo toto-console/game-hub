@@ -1,5 +1,18 @@
 import {consoleMotion} from './console-motion';
 export const storeStyle=`
+.cs-store .cs-browse-tile{aspect-ratio:1.65;border:1px solid #ffffff16;border-radius:1vw;background:linear-gradient(140deg,#33485c,#192332 80%);gap:.9vw}
+.cs-store .cs-browse-tile:nth-child(4n+2){background:linear-gradient(145deg,#3e405d,#212637)}
+.cs-store .cs-browse-tile:nth-child(4n+3){background:linear-gradient(145deg,#2e4e51,#192831)}
+.cs-browse-heading{display:flex;justify-content:space-between;gap:2vw;align-items:center;margin-bottom:3vh}
+.cs-browse-heading h1{font-size:clamp(24px,3vw,72px);font-weight:400;margin:0}
+.cs-browse-heading .cs-actions{align-items:center}
+.cs-browse-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2vw}
+.cs-store .cs-browse-item{display:flex;flex-direction:column;justify-content:center;min-height:9vh;padding:1.1vw;gap:.4vw;border-radius:.8vw;background:linear-gradient(145deg,#243346,#18212b);border:1px solid #ffffff18}
+.cs-browse-item strong{font-size:1.2vw;font-weight:500}.cs-browse-item small{font-size:1vw;color:#c6d5e2}
+.cs-store .cs-browse-item.has-art{padding:0 0 .9vw;overflow:hidden;justify-content:flex-start}
+.cs-browse-item.has-art strong,.cs-browse-item.has-art small{padding:0 .85vw}
+.cs-browse-art{position:relative;aspect-ratio:1}.cs-browse-article{max-width:70ch;white-space:pre-line;line-height:1.6}
+
 .cs-store{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 85% 80%,#2c2e2e,transparent 54%),linear-gradient(112deg,#0b1011,#151718 65%,#101011);color:#f5f5f5;font-family:inherit}
 .cs-store header{position:relative;height:12vh;display:flex;align-items:center;gap:2.3vw;padding-left:2.5vw;font-size:2.2vw;font-weight:300}.cs-store header svg,.cs-store header img{width:4.2vw;height:4.2vw;object-fit:cover}
 .cs-store nav{position:relative;margin:0 8.9vw;height:8vh;display:flex;align-items:center;gap:2.4vw}.cs-store nav aside{flex:1}.cs-store nav .cs-control{font-size:1.45vw;color:#aaa}.cs-store nav .active,.cs-store nav .cs-focus{color:white}

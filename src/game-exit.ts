@@ -37,3 +37,11 @@ export async function exitGameAndConfirm(router:{RunningApps?:RunningApp[]},clie
   });
  }finally{pending.delete(appid);if(!pending.size)pendingExits.delete(router);}
 }
+
+/** The in-game overlay may disappear as soon as Steam acknowledges the exit.
+ * Return through the surviving Big Picture window once the game has stopped. */
+export function showExitedGame(main:{LocationPathName?:string;Navigate?:(path:string)=>void}|undefined,id:number){
+ if(!Number.isSafeInteger(id)||id<=0||!main)return;
+ const path='/game-hub/post-game/'+id;
+ if(main.LocationPathName!==path)main.Navigate?.(path);
+}

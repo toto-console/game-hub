@@ -19,7 +19,7 @@ export function GameAction({app,onFocus,playLabel}:{app:LibraryApp;onFocus?:()=>
   const now=gameAction(host,current,Router.RunningApps?.some(a=>Number(a.appid)===app.appid)||runningAppId()===app.appid);
   if(now.kind==='downloads')openGameDownloads(app.appid,anchor as HTMLElement);
   else if(now.kind==='install'){
-   if(!anchor?.closest('.gh-post-game'))openGameHubDetails(app);
+   if(!anchor?.closest('.gh-post-game,.gh-library-detail'))openGameHubDetails(app);
    if(typeof host.SteamClient?.Installs?.OpenInstallWizard!=='function')throw Error('Steam install dialog is unavailable.');
    await host.SteamClient.Installs.OpenInstallWizard([app.appid], '0');
   }

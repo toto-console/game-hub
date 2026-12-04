@@ -1,3 +1,4 @@
+import {steamcordNoticeAvatar} from './steamcord-notice-avatar';
 import {createTrophyVerifier} from './trophy-notification';
 const verifyTrophy = createTrophyVerifier(id => window.SteamClient.Apps.GetMyAchievementsForApp(id));
 // Steam notification adapter adapted from Playhub Notifications 1.3.1 (MIT).
@@ -1422,6 +1423,8 @@ function send(target, notification) {
             objectified.native_target = nativeTarget;
         const raw = enrichSteamApp(objectified);
         const payload = makeDisplayPayload(String(target?.strTest || ""), raw, notification);
+        const callerAvatar = steamcordNoticeAvatar(directString(originalData, ["steamid_sender", "steamid"]) || raw.steamid_sender || raw.steamid, window.friendStore);
+        if (callerAvatar) payload.image = callerAvatar;
         if (!payload.image && payload.kind === "achievement") {
             const inferred = inferBestImage(originalData, String(payload.kind || ""))
                 || inferBestImage(raw, String(payload.kind || ""))

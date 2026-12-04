@@ -1,4 +1,4 @@
-import {ConsoleStore} from './ConsoleStore';
+import {ConsoleStore,warmStoreLanding} from './ConsoleStore';
 import {setHomeIntegration} from '../center-diagnostics';
 import {TrailerSettings,TRAILER_SETTINGS} from './HomeTrailer';
 import {AchievementsRoute,ACHIEVEMENTS_ROUTE} from '../AchievementsPage';
@@ -8,7 +8,7 @@ import {footerSelector} from '../center-footer';
 import {NATIVE_LIBRARY_RECOVERY,GAME_HUB_HOME,GAME_HUB_LIBRARY,openNativeLibraryRecovery} from './native-library';
 import {callable,routerHook} from '@decky/api';
 import {Navigation,classMap} from '@decky/ui';
-import {useSyncExternalStore,type CSSProperties,createElement,type ReactNode} from 'react';
+import {useEffect,useSyncExternalStore,type CSSProperties,createElement,type ReactNode} from 'react';
 import {Ps5Shell} from './upstream/Shell';
 import {Fallback} from './upstream/components';
 import {DEFAULT_SETTINGS,withDefaults,setCurrentSettings,accentColor,type Settings} from './upstream/settings';
@@ -16,7 +16,7 @@ import type {Controls} from '../Panel';
 import {PostGameRoute,POST_GAME_ROUTE} from './PostGame';
 import {watchPostGame} from './post-game-return';
 import {Router} from '@decky/ui';
-import {bindWhenReady,loadWhenReady} from '../startup-ready';
+import {loadWhenReady} from '../startup-ready';
 
 const PREVIEW='/game-hub/home/preview',LIBRARY=GAME_HUB_LIBRARY,HOME='/library/home';
 type Config={active:boolean;dashboard:Settings;motion:boolean;tileScale:number;gap:number};
@@ -35,6 +35,7 @@ export function originalDashboardActive(){try{return (window as any).DeckyPlugin
 function screen(tab:'games'|'library',fallback?:import('react').ReactNode){return <Fallback fallback={fallback??<button onClick={openNativeLibraryRecovery}>Open Steam Library</button>}><Dashboard tab={tab}/></Fallback>;}
 function Dashboard({tab}:{tab:'games'|'library'}){
  const c=useSyncExternalStore(subscribe,()=>config),d=c.dashboard;
+ useEffect(()=>{warmStoreLanding();},[]);
  const dashboardFooterCSS=footerSelector(classMap).split(',').filter(Boolean).map(selector=>`body:has(.gh-home-module) ${selector}{display:none!important}`).join('\n');
  const vars={'--ghd-accent':accentColor(d.accent),'--ghd-focus':d.focus==='white'?'#fff':accentColor(d.accent),'--ghd-radius':`${d.radius}px`,'--ghd-user-scale':c.tileScale,'--ghd-user-gap':`${c.gap}vh`} as CSSProperties;
  return <div className="gh-home-module" data-motion={c.motion} data-background={d.background} style={vars}><style>{dashboardFooterCSS}{homeHeaderCSS(classMap)}</style><style>{`.gh-home-module{position:absolute;inset:0}.gh-home-module .ghd-root{font-family:inherit}.gh-home-module .ghd-row-anchor{--ghd-gap:var(--ghd-user-gap);--ghd-slot:calc(10vh * var(--ghd-user-scale));--ghd-big:calc(15.5vh * var(--ghd-user-scale))}.gh-home-module[data-background=gradient] .ghd-backdrop,.gh-home-module[data-background=dark] .ghd-backdrop{display:none}.gh-home-module[data-background=dark] .ghd-root{background:#04060c}.gh-home-module[data-motion=false] *{animation:none!important;transition:none!important}@media(prefers-reduced-motion:reduce){.gh-home-module *{animation:none!important;transition:none!important}}`}</style><Ps5Shell initialTab={tab}/></div>;
@@ -81,11 +82,8 @@ export function startHomeModule(){
  disposed=false;nativeLibraryBypass=false;config=initial;sync();routerHook.addGlobalComponent('GameHubHomeChrome',HomeChrome);routerHook.addRoute(TRAILER_SETTINGS+"/:appid?",TrailerSettings,{exact:true});routerHook.addRoute(ACHIEVEMENTS_ROUTE,AchievementsRoute,{exact:true});routerHook.addRoute(GAME_HUB_HOME,()=>screen('games'),{exact:true});routerHook.addRoute(PREVIEW,()=>screen('games'),{exact:true});routerHook.addRoute(LIBRARY,()=>screen('library'),{exact:true});
  routerHook.addRoute("/game-hub/store/:product?",StoreRoute,{exact:true});
  routerHook.addRoute(POST_GAME_ROUTE,PostGameRoute,{exact:true});
- const stopPostGame=bindWhenReady(()=>Router.WindowStore?.GamepadUIMainWindowInstance,main=>{
-   const sessions=(window as any).SteamClient?.GameSessions;
-   if(!sessions?.RegisterForAppLifetimeNotifications||!(main as any).m_history)return false;
-   return watchPostGame(main,sessions,()=>config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&!originalDashboardActive());
- });
+ let stopPostGame:(()=>void)|undefined;
+ let watchedHistory:unknown,watchedSessions:unknown;
  const recoverLibrary=()=>{nativeLibraryBypass=true;config={...config};sync();emit();};window.addEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);
  // Steam can finish mounting its initial Home before Decky installs the route patch.
  let settingsReady=false;
@@ -95,6 +93,12 @@ export function startHomeModule(){
  const checkHome=()=>{
   const main=Router.WindowStore?.GamepadUIMainWindowInstance;
   const history=(main as any)?.m_history,doc=main?.BrowserWindow?.document;
+  const sessions=(window as any).SteamClient?.GameSessions;
+  if(history!==watchedHistory || sessions!==watchedSessions){
+   stopPostGame?.();
+   watchedHistory=history;watchedSessions=sessions;
+   stopPostGame=history?.listen&&history.location?watchPostGame(main,sessions,()=>config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&!originalDashboardActive()):undefined;
+  }
   if(history!==boundHistory){
    unlisten?.();boundHistory=history;
    unlisten=history?.listen?.(()=>{clearTimeout(scheduled);scheduled=setTimeout(checkHome,0);});
@@ -103,13 +107,14 @@ export function startHomeModule(){
      config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&
      !originalDashboardActive()&&!doc.querySelector('.gh-home-module'))history.replace(GAME_HUB_HOME);
  };
+ checkHome();
  const startupTimer=setInterval(checkHome,1000);
  const stopStartupHome=()=>{clearInterval(startupTimer);clearTimeout(scheduled);unlisten?.();};
  const stopLoading=loadWhenReady(getSettings,raw=>{config={...initial,...raw,active:raw.active===true,dashboard:withDefaults(raw.dashboard)};config.tileScale=Math.max(.8,Math.min(1.2,Number(config.tileScale)||1));config.gap=Math.max(1,Math.min(4,Number(config.gap)||2));settingsReady=true;sync();status=originalDashboardActive()?'Original PS5 Dashboard remains active. Preview the integrated module before migration.':'Integrated Home is available; enable it after testing the preview.';emit();},()=>{status='Waiting for dashboard preferences. Retrying automatically...';emit();});
  // Decky emits lifecycle changes through its existing state bus; never disable another plugin automatically.
  const bus=(window as any).DeckyPluginLoader?.deckyState?.eventBus;
  const changed=()=>{config={...config};sync();emit();};bus?.addEventListener?.('update',changed);
- return()=>{stopStartupHome();stopPostGame();routerHook.removeRoute("/game-hub/store/:product?");routerHook.removeRoute(POST_GAME_ROUTE);stopLoading();window.removeEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);disposed=true;routerHook.removeGlobalComponent('GameHubHomeChrome');sync();bus?.removeEventListener?.('update',changed);routerHook.removeRoute(TRAILER_SETTINGS+"/:appid?");routerHook.removeRoute(ACHIEVEMENTS_ROUTE);routerHook.removeRoute(GAME_HUB_HOME);routerHook.removeRoute(PREVIEW);routerHook.removeRoute(LIBRARY);listeners.clear();};
+ return()=>{stopStartupHome();stopPostGame?.();routerHook.removeRoute("/game-hub/store/:product?");routerHook.removeRoute(POST_GAME_ROUTE);stopLoading();window.removeEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);disposed=true;routerHook.removeGlobalComponent('GameHubHomeChrome');sync();bus?.removeEventListener?.('update',changed);routerHook.removeRoute(TRAILER_SETTINGS+"/:appid?");routerHook.removeRoute(ACHIEVEMENTS_ROUTE);routerHook.removeRoute(GAME_HUB_HOME);routerHook.removeRoute(PREVIEW);routerHook.removeRoute(LIBRARY);listeners.clear();};
 }
 export function HomePreferences({controls,close}:{controls:Controls;close?:()=>void}){
  const c=useSyncExternalStore(subscribe,()=>config),message=useSyncExternalStore(subscribe,()=>status),{Button}=controls;

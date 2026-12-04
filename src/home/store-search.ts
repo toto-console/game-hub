@@ -29,3 +29,18 @@ export async function searchPage(criteria:Record<string,string>,start:number){
  const products=(await catalogItems(ids.map(appid=>({appid})))).filter(p=>p.visible&&p.success===1);
  return {products,more};
 }
+
+export async function browseSearch(criteria:Record<string,string>,start:number){
+ const {links,more}=await searchResults(criteria,start);
+ const entries=links.flatMap((link):import('./browse-data').BrowseEntry[]=>{
+  const match=(link.getAttribute('href')||'').match(/\/(app|bundle|sub)\/(\d+)/);
+  const label=link.querySelector('.title')?.textContent?.trim();
+  if(!match||!label)return [];
+  const price=link.querySelector('.discount_final_price,.search_price')?.textContent?.trim();
+  const discount=link.querySelector('.discount_pct')?.textContent?.trim();
+  const id=Number(match[2]);
+  const action=match[1]==='app'?{appid:id}:{view:{label,offer:{id,bundle:match[1]==='bundle'}}};
+  return [{...action,label,detail:[discount,price].filter(Boolean).join(' · '),image:link.querySelector<HTMLImageElement>('.search_capsule img')?.src}];
+ });
+ return {entries,more};
+}

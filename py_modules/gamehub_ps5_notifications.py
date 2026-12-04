@@ -62,8 +62,10 @@ class Notifications:
             try:
                 url = urlsplit(uri)
                 host = url.hostname or ""
-                if url.scheme == "https" and any(host == domain or host.endswith("." + domain)
-                        for domain in ("steamstatic.com", "steamcontent.com", "akamaihd.net")):
+                discord_avatar = (host in ("cdn.discordapp.com", "media.discordapp.net")
+                                  and url.path.startswith(("/avatars/", "/embed/avatars/")))
+                if url.scheme == "https" and not url.username and not url.password and url.port in (None, 443) and (discord_avatar or any(host == domain or host.endswith("." + domain)
+                        for domain in ("steamstatic.com", "steamcontent.com", "akamaihd.net"))):
                     payload["image_remote"] = uri
                     payload["image"] = uri
             except ValueError:

@@ -8,7 +8,6 @@ export const postGameCSS=`
 .gh-post-game header span,.gh-post-game footer,.gh-post-game footer>*{display:flex;align-items:center;gap:.55vw}
 .gh-post-head-actions,.gh-post-head-button{display:flex;align-items:center;gap:.4vw}
 .gh-post-head-button{padding:.25vw .38vw;border-radius:.36vw;cursor:pointer}
-.gh-post-head-button.focused,.gh-post-head-button:focus-visible{outline:2px solid white;background:#17283790}
 .gh-post-game header .gh-friends-online{gap:.23vw}
 .gh-post-game .gh-friends-online .gh-status-dot{width:.48vw;height:.48vw;border-radius:50%;background:#4aafff}
 .gh-post-game .gh-post-pads{position:absolute;left:50%;transform:translateX(-50%)}
@@ -18,8 +17,7 @@ export const postGameCSS=`
 .gh-post-game :is(.gh-post-tabs,.gh-post-platform,dt,.gh-post-progress,.gh-post-action,footer){font-size:.8vw;letter-spacing:.075em;text-transform:uppercase;font-weight:700}
 .gh-post-tabs small,.gh-post-tab{border:1px solid transparent;border-radius:2vw;padding:.2vw .46vw}
 .gh-post-tabs small{border-color:#ffffff60;color:#dadcde}
-.gh-post-tab[data-current=true]{border-color:#32a9ff;background:#132e4790}
-.gh-post-tab.focused,.gh-post-action .focused,.gh-post-action .ghd-focused{outline:2px solid white;outline-offset:2px}
+.gh-post-tab[data-current=true]{text-decoration:underline;text-underline-offset:.32em;text-decoration-thickness:.13em}
 .gh-post-platform{opacity:.72;margin-top:2.5vw}
 .gh-post-game h1{font-size:2.48vw;line-height:1.1;margin:.38vw 0 2.3vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gh-post-game dl{display:flex;gap:3.6vw;margin:0}
@@ -31,9 +29,20 @@ export const postGameCSS=`
 .gh-post-game aside{align-self:stretch;display:flex;flex-direction:column;padding:.8vw 0 1.2vw}
 .gh-post-progress{display:flex;justify-content:space-between;padding:0 1.2vw}.gh-post-progress b{font-size:1vw}
 .gh-post-track{background:#ffffff24;height:.42vw;margin:.15vw 0 0}.gh-post-track i{height:100%;display:block;background:#0787ff}
-.gh-post-action{position:relative;margin-top:auto;border:2px solid #fffc;background:#05060950}
+.gh-post-action{position:relative;margin-top:auto;border:1px solid #ffffff50;background:#080e17b8;border-radius:.45vw}
 .gh-post-action>svg{position:absolute;right:2.2vw;top:50%;transform:translateY(-50%);font-size:1.7vw;pointer-events:none}
 .gh-post-action>div:not(.gh-primary-action),.gh-post-action>span,.gh-post-action .ghd-button{width:100%;min-height:6vw;display:flex;align-items:center;padding:0 4vw 0 1.5vw;justify-content:flex-start}
 .gh-post-action .gh-primary-action .ghd-button{align-items:flex-start;justify-content:center;background:transparent;color:inherit;font:inherit;text-transform:inherit}
+.gh-post-game footer .gh-post-foot-button{padding:.2vw .45vw;border-radius:.3vw}
 .gh-post-game footer{position:absolute;right:5.2%;bottom:3.7%;gap:1.6vw}
+/* The underline identifies the displayed section. Blue follows input focus. */
+.gh-post-game :is(.gh-post-tab,.gh-post-head-button,.gh-post-foot-button):is(:focus,.focused),
+.gh-post-game .gh-post-action:has(:is(:focus,.focused,.ghd-focused)){
+ background:#0759ae!important;color:white!important;text-shadow:none;
+ outline:clamp(2px,.17vw,4px) solid #9ad9ff!important;outline-offset:2px;
+ box-shadow:0 0 0 clamp(4px,.32vw,8px) #102333;
+}
+.gh-post-game .gh-post-action :is(.ghd-button,.gh-post-action-button):is(:focus,.focused,.ghd-focused){
+ outline:none!important;box-shadow:none!important;background:transparent!important;color:inherit!important;
+}
 `;

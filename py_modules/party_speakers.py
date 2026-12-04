@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
+import re
 
 
 class SpeakerOverlay:
@@ -21,6 +22,12 @@ class SpeakerOverlay:
                 url = urlsplit(avatar)
                 if url.scheme != "https" or url.hostname not in ("cdn.discordapp.com", "media.discordapp.net", "avatars.steamstatic.com"):
                     avatar = ""
+                elif url.hostname in ("cdn.discordapp.com", "media.discordapp.net"):
+                    # WPF has a built-in PNG decoder. Discord serves this rendition
+                    # for both static and animated profile portraits.
+                    if re.fullmatch(r"/(?:avatars/|guilds/[^/]+/users/[^/]+/avatars/|embed/avatars/)[\w/-]+\.(?:webp|gif|jpe?g|png)", url.path, re.I):
+                        avatar = url._replace(path=url.path.rsplit(".", 1)[0] + ".png",
+                                              query="size=128", fragment="").geturl()
                 speakers.append({"name": str(row.get("name", ""))[:120], "avatar": avatar})
             running = self.process is not None and self.process.returncode is None
             if not running and not (active or speakers):

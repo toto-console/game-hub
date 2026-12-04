@@ -1,5 +1,7 @@
+import {Menu,MenuItem,showContextMenu} from '@decky/ui';
+import {VoiceProfile} from './VoiceProfile';
 import {useSpeakerPreference,toggleSpeakerPreference} from './speaker-preference';
-import {MdHeadset, MdMic, MdCallEnd, MdGroups, MdRecordVoiceOver} from 'react-icons/md';
+import {MdHeadset, MdCallEnd, MdGroups, MdRecordVoiceOver} from 'react-icons/md';
 import {useDiscordParty} from './discord-party';
 import {discordActivity,snowflake,steamcordCall} from './steamcord-adapter';
 import {T} from "./i18n";
@@ -19,11 +21,13 @@ export function usePartyState(adapter?:SteamVoiceAdapter){
  useEffect(()=>{if(!adapter)return;return adapter.subscribe(read);},[adapter]);
  return {state,error,read};
 }
-export function PartyView({bridge,controls,registerBack,onParent,onMessage,liveFriends,initialGroup,onGroupMessage,initialPlayers=[]}:{initialPlayers?:string[];initialGroup?:string;onGroupMessage:(id:string)=>void;liveFriends:boolean;bridge:SocialBridge;controls:Controls;registerBack:(fn:(()=>void)|undefined)=>void;onParent:()=>void;onMessage:(id:string)=>void}){
+export function PartyView({bridge,controls,registerBack,onParent,onMessage,liveFriends,initialGroup,onGroupMessage,initialPlayers=[],initialHiddenCall=''}:{initialHiddenCall?:string;initialPlayers?:string[];initialGroup?:string;onGroupMessage:(id:string)=>void;liveFriends:boolean;bridge:SocialBridge;controls:Controls;registerBack:(fn:(()=>void)|undefined)=>void;onParent:()=>void;onMessage:(id:string)=>void}){
  const speakerOverlay=useSpeakerPreference();
  const discord=useDiscordParty(),call=discord?.voice;
- const [hiddenCall,hideCall]=useState(''),[discordBusy,setDiscordBusy]=useState(false);
+ const [hiddenCall,hideCall]=useState(initialHiddenCall),[discordBusy,setDiscordBusy]=useState(false);
  useEffect(()=>{if(!call)hideCall('')},[call?.id]);
+ const [discordMember,selectDiscordMember]=useState('');
+ useEffect(()=>selectDiscordMember(''),[call?.id]);
  const showDiscord=!!call&&hiddenCall!==call.id&&!initialGroup&&!initialPlayers.length;
  const activityAccount=showDiscord?discord?.me?.id:undefined;
  const [presence,setPresence]=useState<{account:string;activities:Map<string,string>}>();
@@ -66,11 +70,11 @@ export function PartyView({bridge,controls,registerBack,onParent,onMessage,liveF
  useEffect(()=>{const update=()=>{try{setGroups(bridge.groups?.list()??[]);setFavorites(bridge.groups?.favorites()??[]);setRecent(bridge.groups?.recent()??[]);setOperation(bridge.groups?.operation());}catch{setGroups([]);}};update();const timer=setInterval(update,750);return()=>clearInterval(timer);},[bridge]);
  const currentGroup=groups.find(g=>g.id===(groupId??state?.groupId));
  const asyncRun=(action:()=>Promise<unknown>)=>{setError('');void action().catch(e=>{if(mounted.current)setError(e instanceof Error?e.message:'Steam group request failed.');}).finally(()=>{if(mounted.current){read();try{setOperation(bridge.groups?.operation());}catch{/* Account unavailable. */}}});};
- const root=usePartyFocus(showDiscord?'discord':view,controls.keyboard);const lastRow=useRef<number|undefined>(undefined);const lastAccount=useRef<string|undefined>(undefined);
+ const root=usePartyFocus(showDiscord?(discordMember?'discord-member':'discord'):view,controls.keyboard);const lastRow=useRef<number|undefined>(undefined);const lastAccount=useRef<string|undefined>(undefined);
  const run=(action:()=>void)=>{setError('');try{action();read();}catch(e){setError(e instanceof Error?e.message:'Steam could not complete this action.');}};
  useEffect(()=>{if(!liveFriends){setFriends([]);return;}const update=()=>{try{setFriends(bridge.readFriends().friends);}catch{setFriends([]);}};update();const timer=setInterval(update,5000);return()=>clearInterval(timer);},[bridge,liveFriends]);
  useEffect(()=>{if(lastAccount.current&&lastAccount.current!==state?.account){setSelected(undefined);setPlayers([]);setGroupId(undefined);setView('list');setError('');}lastAccount.current=state?.account;},[state?.account]);
- useLayoutEffect(()=>{registerBack(()=>{if(showDiscord&&call)hideCall(call.id);else if(view==='audio')setView(audioParent.current);else if(view==='picker')setView(inviteMode?'group':'create');else if(view==='create'||view==='group')setView('list');else if(view==='member'||view==='options')setView('details');else if(view==='details')setView('list');else onParent();});return()=>registerBack(undefined);},[view,inviteMode,onParent,registerBack,showDiscord,call?.id]);
+ useLayoutEffect(()=>{registerBack(()=>{if(showDiscord&&discordMember)selectDiscordMember('');else if(showDiscord&&call)hideCall(call.id);else if(view==='audio')setView(audioParent.current);else if(view==='picker')setView(inviteMode?'group':'create');else if(view==='create'||view==='group')setView('list');else if(view==='member'||view==='options')setView('details');else if(view==='details')setView('list');else onParent();});return()=>registerBack(undefined);},[view,inviteMode,onParent,registerBack,showDiscord,discordMember,call?.id]);
 
  const member=state?.members.find(m=>m.id===selected);
  const busy=operation?.busy||state?.active||state?.state==='joining'||state?.state==='leaving';
@@ -81,20 +85,28 @@ export function PartyView({bridge,controls,registerBack,onParent,onMessage,liveF
  const choosing=view==='picker'||view==='create';
  const speakerToggle=<Button className="gbs-button" aria-pressed={speakerOverlay} onClick={toggleSpeakerPreference}><MdRecordVoiceOver aria-hidden/> In-game speaker overlay · {speakerOverlay?'On':'Off'}</Button>;
  if(showDiscord&&call){
-  const Participant=controls.Message??'div';
+  const person=call.users.find(u=>u.id===discordMember);
   const action=async(method:string)=>{
    if(discordBusy)return;setDiscordBusy(true);setError('');
    try{await steamcordCall(method)}catch(e){setError(e instanceof Error?e.message:'Discord call action failed')}
    finally{if(mounted.current)setDiscordBusy(false)}
   };
+  const openParticipant=(id:string)=>{
+   if(id!==discord.me?.id){selectDiscordMember(id);return;}
+   const anchor=root.current?.querySelector<HTMLElement>('[data-party-self]')?.closest<HTMLElement>('.gbs-party-row');
+   if(!anchor)return;
+   showContextMenu(<Menu label={discord.me.name}>
+    <MenuItem onSelected={toggleSpeakerPreference}>In-game speaker overlay · {speakerOverlay?'On':'Off'}</MenuItem>
+    <MenuItem disabled={discordBusy} onSelected={()=>void action('toggle_mute')}>{discord.me.muted?'Unmute microphone':'Mute microphone'}</MenuItem>
+    <MenuItem onSelected={()=>selectDiscordMember(id)}>View profile</MenuItem>
+   </Menu>,anchor);
+  };
   return <div className="gbs-party" data-view="discord" ref={root}><section className="gbs-party-card">
    <header className="gbs-party-heading"><Mic/><div><span className="gbs-label">Discord party voice chat</span><h2>{[call.guild,call.name].filter(Boolean).join(' · ')||'Discord call'}</h2></div></header>
-   <h3>{call.users.length} connected {call.users.length===1?'participant':'participants'}</h3>
-   <Group className="gbs-party-list">{call.users.map(u=>{const activity=u.activity||(presence?.account===activityAccount?presence?.activities.get(u.id):undefined);return <Participant key={u.id} tabIndex={0} className="gbs-button gbs-party-row"><Portrait member={u}/><span><strong data-party-key={u.id}>{u.name}{u.id===discord.me?.id?' · You':''}</strong><small>{activity||(u.streaming?'Sharing their screen':u.camera?'Camera on':'In voice chat')}</small></span>{(u.muted||u.deafened)&&<span aria-label={u.deafened?'Deafened':'Microphone muted'}><Mic muted/></span>}</Participant>})}</Group>
+   {discordMember?<>{person?<VoiceProfile key={person.id} user={person} self={person.id===discord.me?.id} Button={Button}/>:<p>This participant left the call.</p>}<Button className="gbs-button" onClick={()=>selectDiscordMember('')}>Back to participants</Button></>:<><h3>{call.users.length} connected {call.users.length===1?'participant':'participants'}</h3>
+   <Group className="gbs-party-list">{call.users.map(u=>{const activity=u.activity||(presence?.account===activityAccount?presence?.activities.get(u.id):undefined);return <Button key={u.id} onClick={()=>openParticipant(u.id)} className="gbs-button gbs-party-row"><Portrait member={u}/><span><strong data-party-key={u.id} data-party-self={u.id===discord.me?.id?true:undefined}>{u.name}{u.id===discord.me?.id?' · You':''}</strong><small>{activity||(u.streaming?'Sharing their screen':u.camera?'Camera on':'In voice chat')}</small></span>{(u.muted||u.deafened)&&<span aria-label={u.deafened?'Deafened':'Microphone muted'}><Mic muted/></span>}</Button>})}</Group></>}
    {actionError&&<p role="alert">{actionError}</p>}</section><Group className="gbs-party-side">
-   {speakerToggle}
-   <Button className="gbs-button" disabled={discordBusy} onClick={()=>void action('toggle_mute')}><MdMic aria-hidden/><span data-party-primary>{discord.me?.muted?'Unmute microphone':'Mute microphone'}</span></Button>
-   <Button className="gbs-button" disabled={discordBusy} onClick={()=>void action('toggle_deafen')}><MdHeadset aria-hidden/>{discord.me?.deafened?'Undeafen':'Deafen'}</Button>
+   <Button className="gbs-button" disabled={discordBusy} onClick={()=>void action('toggle_deafen')}><MdHeadset aria-hidden/><span data-party-primary>{discord.me?.deafened?'Undeafen':'Deafen'}</span></Button>
    <Button className="gbs-button" disabled={discordBusy} onClick={()=>void action('disconnect_vc')}><MdCallEnd aria-hidden/>Leave Discord call</Button>
    <Button className="gbs-button" onClick={()=>hideCall(call.id)}><MdGroups aria-hidden/>All parties</Button></Group></div>;
  }

@@ -193,6 +193,22 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
             except Exception:
                 return {'applied':False, 'reason':'Store appearance could not update; reopen Store to recover its native page'}
 
+    async def deliver_cover(self, owner, url, appid, src):
+        page = document_url(url)
+        if (self.requests.get(owner) != page or not allowed_url(page)
+                or urlsplit(page).hostname != 'steamcommunity.com'
+                or not isinstance(appid, int) or not 0 < appid < 2**32
+                or not isinstance(src, str) or len(src) > 300000
+                or not src.startswith(('https://', 'data:image/png;base64,'))):
+            return
+        detail = json.dumps({'id': appid, 'src': src})
+        expression = ('if(location.href.split("#")[0]===' + json.dumps(page)
+                      + '){document.dispatchEvent(new CustomEvent("gamehub-profile-cover",{detail:'
+                      + detail + '}))}')
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3)) as session:
+            for endpoint in tuple(self.owned.values()):
+                await self.evaluate(session, endpoint, expression)
+
     async def close(self):
         self.requests.clear()
         return await self.update('', {})

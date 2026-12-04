@@ -1,3 +1,4 @@
+import {refreshRobloxShortcut} from './roblox-shortcut';
 import {launchGameId} from './launch-id';
 
 const pending=new Map<number,Promise<void>>();
@@ -37,6 +38,7 @@ async function launch(host:any,router:any,appid:number):Promise<void> {
  // EDisplayStatus: Launching=1, Running=4. Leave Steam's existing workflow
  // visible instead of creating another launch or dismissing its prompts.
  if([1,4].includes(overview?.local_per_client_data?.display_status))return;
+ await refreshRobloxShortcut(host,appid);
  const details=host.appDetailsStore;
  if(typeof details?.BHasRecentlyLaunched!=='function'||typeof details?.MarkAppAsRecentlyLaunched!=='function')
   throw Error('Steam launch workflow unavailable. Use Play on the game details page.');

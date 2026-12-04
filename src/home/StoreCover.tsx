@@ -6,6 +6,34 @@ type Cover = {single?:string};
 const covers = new Map<string,Cover>();
 const pending = new Map<string,Promise<Cover>>();
 
+// Reuse verified remote squares across Store visits and Steam restarts.
+const storageKey='gamehub.store.squares.v1';
+type SavedSquare={url:string;expires:number};
+let saved:Map<number,SavedSquare>|undefined;
+function squareIndex(){
+ if(!saved){
+  saved=new Map();
+  try{
+   for(const [id,item] of JSON.parse(localStorage.getItem(storageKey)??'[]')){
+    if(Number.isSafeInteger(id)&&item?.expires>Date.now()&&typeof item.url==='string'&&item.url.startsWith('https://'))saved.set(id,item);
+   }
+  }catch{}
+ }
+ return saved;
+}
+function rememberSquare(id:number,url:string){
+ if(!url.startsWith('https://'))return;
+ const index=squareIndex();
+ index.delete(id);
+ if(index.size>=512)index.delete(index.keys().next().value!);
+ index.set(id,{url,expires:Date.now()+7*86400000});
+ try{localStorage.setItem(storageKey,JSON.stringify([...index]));}catch{}
+}
+function savedSquare(id:number){
+ const item=squareIndex().get(id);
+ return item&&item.expires>Date.now()?item.url:undefined;
+}
+
 async function decoded(url?:string){
  if(!url)return;
  const image=new Image();
@@ -28,7 +56,7 @@ function customCovers(id:number):string[]{
 
 async function playhubSquare(id:number,name:string){
  const backend=(window as any).DeckyBackend;
- if(!backend || !decky()?.plugins.some(p=>p.name==='Playhub Artworks' && typeof p.onDismount==='function'))return;
+ if(!backend || !decky()?.plugins?.some(p=>p.name==='Playhub Artworks' && typeof p.onDismount==='function'))return;
  const call=(method:string,...args:unknown[])=>backend.call('loader/call_plugin_method','Playhub Artworks',method,...args);
  try{
   const token=await call('get_steamgriddb_api_key');
@@ -69,7 +97,15 @@ async function resolveCover(id:number,name:string,capsule?:string):Promise<Cover
  }
  const base=await decoded(capsule);
  if(square(base))return {single:base!.src};
- const single=await playhubSquare(id,name) || base?.src || (await decoded(`https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`))?.src;
+ const stored=savedSquare(id);
+ if(stored){
+  const image=await decoded(stored);
+  if(square(image))return {single:stored};
+  squareIndex().delete(id);
+ }
+ const remote=await playhubSquare(id,name);
+ if(remote)rememberSquare(id,remote);
+ const single=remote || base?.src || (await decoded(`https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`))?.src;
  return {single};
 }
 
@@ -100,14 +136,59 @@ function drain(){
  }
 }
 
-export function StoreCover({id,name,capsule}:{id:number;name:string;capsule?:string}){
+// Keep the landing shelves ready while the player is on Home or viewing a product.
+const warmImages=new Map<string,HTMLImageElement>();
+const waiting=new Set<string>();
+function retainImage(preview?:string){
+ if(preview&&!warmImages.has(preview)){
+  const image=new Image();
+  if(warmImages.size>=40)warmImages.delete(warmImages.keys().next().value!);
+  warmImages.set(preview,image);
+  image.src=preview;
+  image.decode?.().catch(()=>warmImages.delete(preview));
+ }
+}
+export function warmStoreCover(id:number,name:string,capsule?:string){
+ const key=JSON.stringify([id,name,capsule]);
+ retainImage(covers.get(key)?.single||savedSquare(id)||capsule);
+ if(covers.has(key)||waiting.has(key))return;
+ waiting.add(key);
+ queue.add(async()=>{
+  try{const cover=await loadCover(key,id,name,capsule);retainImage(cover.single);}finally{waiting.delete(key);}
+ });
+ drain();
+}
+
+// Community profiles live in a separate Steam browser. Send public artwork
+// URLs or a small bitmap for a locally installed custom cover.
+export function profileCover(id:number,name:string):Promise<string|undefined>{
+ const capsule=`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`;
+ return new Promise(resolve=>{
+  queue.add(async()=>{
+   try{
+    const {single}=await loadCover(JSON.stringify([id,name,capsule]),id,name,capsule);
+    if(!single||single===capsule){resolve(undefined);return;}
+    const url=new URL(single);
+    if(url.protocol==='https:'&&!url.username&&!url.password&&!['localhost','127.0.0.1','steamloopback.host'].includes(url.hostname)){
+     resolve(single);return;
+    }
+    const img=new Image();img.crossOrigin='anonymous';img.src=single;await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=192;
+    canvas.getContext('2d')!.drawImage(img,0,0,192,192);
+    resolve(canvas.toDataURL('image/png'));
+   }catch{resolve(undefined);}
+  });drain();
+ });
+}
+
+export function StoreCover({id,name,capsule,eager=false}:{id:number;name:string;capsule?:string;eager?:boolean}){
  const root=useRef<HTMLDivElement>(null);
  const key=JSON.stringify([id,name,capsule]);
  const [result,setResult]=useState<{key:string;cover:Cover}>();
  const cover=result?.key===key?result.cover:covers.get(key);
  useEffect(()=>{
   const el=root.current;
-  if(!el)return;
+  if(!el||typeof IntersectionObserver!=='function')return;
   const cached=covers.get(key);
   if(cached)return;
   let live=true;
@@ -120,8 +201,17 @@ export function StoreCover({id,name,capsule}:{id:number;name:string;capsule?:str
   observer.observe(el);
   return ()=>{live=false;observer.disconnect();queue.delete(fetchCover);};
  },[key,id,name,capsule]);
- const src=cover?.single;
+ // The catalog image can paint while optional square artwork is being searched.
  return <div ref={root} className="cs-cover">
- {src?<img key={src} className="cs-capsule" src={src} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true;}}/>:<b>{name}</b>}
+  <CoverImage eager={eager} key={key} name={name} preferred={cover?.single||savedSquare(id)} capsule={capsule} id={id}/>
  </div>;
+}
+
+function CoverImage({name,preferred,capsule,id,eager}:{eager:boolean;name:string;preferred?:string;capsule?:string;id:number}){
+ const [failed,setFailed]=useState<string[]>([]);
+ const header=`https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`;
+ const src=[preferred,capsule,header].find(url=>url&&!failed.includes(url));
+ if(!src)return <b>{name}</b>;
+ return <img className="cs-capsule" src={src} loading={eager?"eager":"lazy"} decoding="async" alt=""
+  onError={()=>setFailed(previous=>previous.includes(src)?previous:[...previous,src])}/>;
 }

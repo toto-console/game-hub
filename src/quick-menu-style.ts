@@ -31,4 +31,7 @@ export const quickMenuCSS=`
 .gq-row .gq-presence{display:flex;align-items:center;gap:.45em;min-width:0;overflow:hidden}
 .gq-presence .gq-steam-device{display:block;width:1.45em;height:1.15em;flex:0 0 1.45em;object-fit:contain;pointer-events:none}
 .gq-presence .gq-presence-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gq-party-details .gbs-party[data-view=discord]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,31%);gap:1vw}
+.gq-party-details [data-view=discord] .gbs-party-side{grid-column:2;align-self:start;max-height:100%;overflow-y:auto}
+.gq-party-details [data-view=discord] .gbs-party-card{min-width:0}
 `;

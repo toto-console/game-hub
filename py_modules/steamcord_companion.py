@@ -14,7 +14,15 @@ def install_companion(plugin_dir, settings_dir):
     marker = Path(settings_dir) / 'steamcord-companion-installed'
     target = plugins / 'Steamcord'
     if marker.exists():
-        return
+        # Only offer recovery for an intact bundled backend. Respect removal and
+        # third-party replacements even when an old installation marker remains.
+        manifest = target / 'plugin.json'
+        backend = target / 'main.py'
+        if not manifest.is_file() or not backend.is_file():
+            return False
+        with zipfile.ZipFile(root / 'third_party/steamcord/Steamcord.zip') as bundle:
+            return (manifest.read_bytes() == bundle.read('Steamcord/plugin.json')
+                    and backend.read_bytes() == bundle.read('Steamcord/main.py'))
     created = False
     if not target.exists():
         # Decky installations can use a directory name different from the plugin name.

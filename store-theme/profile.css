@@ -199,7 +199,7 @@ html[data-gh-profile] .ghp-trophy-summary strong{display:block;font-size:2.4vw;f
 html[data-gh-profile] .ghp-trophy-library{display:flex;flex-direction:column;gap:0;margin:2vh 0}
 html[data-gh-profile] .ghp-trophy-game{display:grid;grid-template-columns:5.3vw minmax(0,1fr) 9vw 11vw;align-items:center;gap:1.5vw;width:100%;min-height:13vh;padding:1.4vh 1.3vw;border:1px solid transparent;border-bottom-color:#d4e3f21a;border-radius:0;color:#f4f6ff!important;background:transparent;text-align:left;font:inherit;box-shadow:none}
 html[data-gh-profile] .ghp-trophy-game:is(:focus,.ghp-focus){border-radius:.3vw;outline:2px solid #eef4ff!important;outline-offset:-2px;background:#cfe0ff0b;box-shadow:0 0 1vw #c8e4ff35!important}
-html[data-gh-profile] .ghp-trophy-game>img{width:5.3vw;height:5.3vw;object-fit:cover;border-radius:0}
+html[data-gh-profile] .ghp-trophy-game>img{width:5.3vw;height:5.3vw;object-fit:cover;background:#131820;border-radius:0}
 html[data-gh-profile] .ghp-trophy-name{font-size:1.6vw;font-weight:300;display:flex;flex-direction:column;gap:1vh}
 html[data-gh-profile] .ghp-platform{font-size:.75vw;letter-spacing:.08em;display:block;width:max-content;padding:.2em .7em;border:1px solid #eff6ff60;border-radius:3px}
 html[data-gh-profile] .ghp-trophy-progress{display:flex;flex-direction:column;gap:.8vh;font-size:2.1vw;font-weight:300}
@@ -225,8 +225,7 @@ html[data-gh-profile] .ghp-nav .ghp-icon svg{filter:drop-shadow(0 1px 3px #000)}
 
 /* Light silver glass for the overview cards; artwork stays opaque. */
 html[data-gh-profile] .ghp-stat,
-html[data-gh-profile] .ghp-achievements,
-html[data-gh-profile] .ghp-recent .recent_game{
+html[data-gh-profile] .ghp-achievements{
  background:linear-gradient(145deg,rgba(235,240,245,.16),rgba(170,180,192,.05))!important;
  border-color:rgba(230,236,244,.34);
  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
@@ -235,7 +234,33 @@ html[data-gh-profile] .ghp-recent .recent_game{
 }
 html[data-gh-profile] .ghp-level .persona_name{background:transparent!important}
 html[data-gh-profile] .ghp-friend-more{background:#cbd2dc24;border:1px solid #f1f4fa40}
-html[data-gh-profile] .ghp-recent .recent_game:focus-within{border-color:#f4f8ff;box-shadow:0 0 0 2px #e3ecf9,0 0 1vw #d3e5ff66}
+/* Recently Played uses opaque graphite under the art so metadata stays legible on any profile wallpaper. */
+html[data-gh-profile] .ghp-recent h2{border-color:#c6cbd2;color:#f6f7f9;letter-spacing:-.025em}
+html[data-gh-profile] .ghp-recent .recent_games{scrollbar-color:#72767e transparent}
+html[data-gh-profile] .ghp-recent .recent_game{
+ box-sizing:border-box;border:1px solid #646870;border-radius:.85vw;
+ background:linear-gradient(155deg,#34373d 0%,#191b20 55%,#101115 100%)!important;
+ box-shadow:inset 0 -1px 0 #ffffff14,0 .25vw .65vw #0005;text-shadow:none;
+}
+html[data-gh-profile] .ghp-recent .game_info_cap{
+ position:relative!important;height:auto!important;aspect-ratio:460/215;overflow:hidden;background:#121318
+}
+html[data-gh-profile] .ghp-recent .game_info_cap::after{
+ content:"";position:absolute;inset:auto 0 0;height:1px;pointer-events:none;
+ background:linear-gradient(90deg,#696d75,#edf0f3 35%,#959aa2 72%,#454950)
+}
+html[data-gh-profile] .ghp-recent .game_name{
+ font-weight:600;letter-spacing:-.018em;color:#fafafa;margin:.72vw .85vw .35vw!important
+}
+html[data-gh-profile] .ghp-recent .game_name a{color:inherit!important;text-shadow:none}
+html[data-gh-profile] .ghp-recent .game_info_details{
+ color:#c6c8cd!important;font-variant-numeric:tabular-nums;line-height:1.45;max-height:none;
+ margin:0 .85vw .8vw!important;text-shadow:none
+}
+html[data-gh-profile] .ghp-recent .recent_game:is(:focus,:focus-within){
+ border-color:white;outline:2px solid #f3f4f6;outline-offset:2px;
+ box-shadow:inset 0 0 0 1px #181a1e,0 0 .65vw #d8dde54d
+}
 
 /* PS5-inspired friend tiles with circular portraits and presence dots. */
 html[data-gh-profile] .ghp-friend-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw}

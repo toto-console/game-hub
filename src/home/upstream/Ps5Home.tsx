@@ -30,11 +30,8 @@ import {BsClockFill} from "react-icons/bs";
 import { FaSteam } from "react-icons/fa";
 import { IoLibrary } from "react-icons/io5";
 import {
-  MdApps,
-  MdCheckCircle,
   MdDownload,
   MdFavorite,
-  MdGridView,
   MdLocalOffer,
   MdMoreHoriz,
   MdPhotoLibrary,
@@ -67,7 +64,6 @@ import {
   recentApps,
   runningAppId,
   ROUTES,
-  softwareApps,
 } from "./steam";
 import type { TabId } from "./Shell";
 
@@ -79,7 +75,7 @@ const LOWER_ROW_ANCHOR = 0.3;
 const SELECTED_CLASS = "ghd-selected";
 
 /** What the top row has selected: a game, or one of the Store / Game Library tiles at its ends. */
-type Pick = { app: App } | { welcome?:boolean; store?:boolean; title: string; description: string; icon: ReactNode; go: () => void; cards: ActionCard[] };
+type Pick = { app: App } | { welcome?:boolean; store?:boolean; library?:boolean; title: string; description: string; icon: ReactNode; go: () => void; cards: ActionCard[] };
 type GoTab = (tab: TabId, view?: string) => void;
 
 /** Elements the browser may scroll on its own when Steam focuses something; the home never scrolls them. */
@@ -164,7 +160,7 @@ function GameInfo({ pick, selected=pick, presented=true, descriptions, onFocus }
             {t.open}
           </Button>
         </Focusable>
-        <ActionCards cards={pick.cards} onFocus={onFocus} />
+        {pick.cards.length>0&&<ActionCards cards={pick.cards} onFocus={onFocus} />}
       </div>
     );
   }
@@ -225,18 +221,14 @@ const TopRow = memo(function TopRow({ recents, goTab, onTopRow }: TopRowProps) {
       { icon: <MdSearch />, title: t.search, caption: t.searchDesc, go: () => Navigation.Navigate(ROUTES.search) },
     ],
   };
-  const count = (n: number) => String(n);
   const steamLib = false; // The Home tile always opens the shared PS5 Library.
   const library: Pick = {
+    library:true,
     title: steamLib ? t.steamLibrary : t.library,
     description: steamLib ? t.steamLibraryTileDesc : t.libraryDesc,
     icon: <LibraryIcon />,
     go: () => goTab("library"),
-    cards: [
-      { icon: <MdCheckCircle />, title: t.cardInstalled, caption: count(installedApps().length), go: () => goTab("library", "installed") },
-      { icon: <MdGridView />, title: t.cardGames, caption: count(gameApps().length), go: () => goTab("library", "collection") },
-      { icon: <MdApps />, title: t.cardApps, caption: count(softwareApps().length), go: () => goTab("library", "apps") },
-    ],
+    cards: [],
   };
   const welcome:Pick={welcome:true,title:'Welcome',description:'',icon:<WelcomeIcon/>,go:()=>{const el=document.querySelector<HTMLElement>('[data-welcome-entry]');focusControl(el);},cards:[]};
   // Store first, Welcome, recent games, Game Library last: the PS5 home row.
@@ -358,6 +350,30 @@ export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean })
     const previous=header.inert;header.inert=true;
     return()=>{header.inert=previous;};
   },[active,welcomeSelected,expanded]);
+  useEffect(()=>{
+    const el=scroller.current;
+    if(!el||!active||!welcomeSelected)return;
+    const wheel=(event:WheelEvent)=>{
+      if(event.ctrlKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY)||el.querySelector('.ghw-editor'))return;
+      event.preventDefault();
+      if(event.deltaY>0 && el.dataset.expanded!=='true'){
+        focusControl(el.querySelector<HTMLElement>('[data-welcome-entry]'));
+      }else if(event.deltaY<0 && el.dataset.expanded==='true'){
+        setExpanded(false);focusControl(selectedEl.current);
+      }
+    };
+    el.addEventListener('wheel',wheel,{passive:false});
+    return()=>el.removeEventListener('wheel',wheel);
+  },[active,welcomeSelected]);
+  const librarySelected=!!pick&&!("app" in pick)&&!!pick.library;
+  const covers=useMemo(()=>{
+    const games=new Map<number,App>();
+    for(const app of [...recents,...installed,...gameApps()]){
+      if(app.app_type===APP_TYPE_GAME||app.app_type===APP_TYPE_SHORTCUT)games.set(app.appid,app);
+      if(games.size===12)break;
+    }
+    return [...games.values()];
+  },[recents,installed]);
   const storeSelected=!!pick&&!("app" in pick)&&!!pick.store;
   const pickedApp = pick && "app" in pick ? pick.app : undefined;
   useSoundtrackScope("home",active,pickedApp?.appid);
@@ -440,6 +456,26 @@ export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean })
     if(el.scrollTop!==top)el.scrollTo({top,behavior:'instant'});
     toTop();
   },[toTop]);
+  useEffect(()=>{
+    if(!active)return;
+    const header=scroller.current?.closest('.ghd-root')?.querySelector<HTMLElement>('.ghd-topicons');
+    if(!header)return;
+    const returnFromHeader=(event:Event)=>{
+      const down=event.type==='keydown'
+        ? (event as KeyboardEvent).key==='ArrowDown'
+        : (event as CustomEvent).detail?.button===10;
+      if(!down||!selectedEl.current?.isConnected)return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      returnToGameRow();
+    };
+    header.addEventListener('keydown',returnFromHeader,true);
+    header.addEventListener('vgp_ondirection',returnFromHeader,true);
+    return ()=>{
+      header.removeEventListener('keydown',returnFromHeader,true);
+      header.removeEventListener('vgp_ondirection',returnFromHeader,true);
+    };
+  },[active,returnToGameRow]);
   const onTopRow = useCallback(
     (next: Pick, el: HTMLElement) => {
       // Steam can restore a stale top-row focus while returning from a widget.
@@ -503,9 +539,12 @@ export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean })
         <span className={`gh-home-game-thumb${welcomeSelected?' gh-home-welcome-thumb':''}`}>{welcomeSelected?<WelcomeIcon/>:pickedApp&&<Art sources={[...portraitUrls(pickedApp),...landscapeUrls(pickedApp)]} fallback={<span aria-hidden="true">{pickedApp.display_name.slice(0,1)}</span>}/>}</span>
         <span className="gh-home-game-name">{welcomeSelected?<T text="Welcome"/>:pickedApp?.display_name}</span>
       </div>}
-      {wallpaper&&!globalWallpaper&&<HomeBackdrop retain={welcomeSelected&&wallpaper.background!=='existing'} app={welcomeSelected&&wallpaper.background==='existing'?initialApp:missingArt?undefined:sceneApp} nearby={recents} dim={lowered}>{active&&pickedApp&&pickedApp.appid===sceneApp?.appid&&pickedApp.app_type!==APP_TYPE_SHORTCUT&&<HomeTrailer key={pickedApp.appid} appid={pickedApp.appid}/>}</HomeBackdrop>}
+      {wallpaper&&!globalWallpaper&&<HomeBackdrop retain={librarySelected||(welcomeSelected&&wallpaper.background!=='existing')} app={welcomeSelected&&wallpaper.background==='existing'?initialApp:missingArt?undefined:sceneApp} nearby={recents} dim={lowered}>{active&&pickedApp&&pickedApp.appid===sceneApp?.appid&&pickedApp.app_type!==APP_TYPE_SHORTCUT&&<HomeTrailer key={pickedApp.appid} appid={pickedApp.appid}/>}</HomeBackdrop>}
       {wallpaper&&wallpaper.background!=='existing'&&<WelcomeBackground home active={active} hidden={!globalWallpaper&&!welcomeSelected&&!(pickedApp&&scene&&"welcome" in scene&&scene.welcome)} settings={wallpaper} app={recents.find(a=>a.app_type!==APP_TYPE_SHORTCUT)}/>}
       <div aria-hidden="true" className={`gh-store-backdrop ${(storeSelected||(pickedApp&&scene&&'store' in scene&&scene.store))?'gh-store-visible':''}`}>{storeHero.length>0&&<Art sources={storeHero}/>}</div>
+      {covers.length>0&&<div className="gh-library-backdrop" data-visible={librarySelected||!!(pickedApp&&scene&&'library' in scene&&scene.library)} aria-hidden="true" style={{gridTemplateColumns:`repeat(${Math.ceil(covers.length/(covers.length>4?2:1))},minmax(0,1fr))`,gridTemplateRows:covers.length>4?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)'}}>
+        {covers.map(app=><div key={app.appid}><Art sources={covers.length<4?[...heroUrls(app),...portraitUrls(app)]:[...portraitUrls(app),...heroUrls(app),...landscapeUrls(app)]} fallback={<span>{app.display_name}</span>}/></div>)}
+      </div>}
       <style>{`.ghd-store-hero{justify-content:flex-start;padding-top:6vh;padding-bottom:3vh}.gh-store-backdrop{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 300ms ease;background:linear-gradient(120deg,#030911,#102e4c);overflow:hidden}.gh-store-backdrop.gh-store-visible{opacity:1}.gh-store-backdrop img{animation:gh-store-art-in 300ms ease; width:100%;height:100%;object-fit:cover}.gh-store-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#02071255,transparent 58%),linear-gradient(0deg,#02061070,transparent 31%,transparent 81%,#02061045)}.ghd-tile-action .ghd-action{background:#25272d}.ghd-tile-accent .ghd-action{background:linear-gradient(135deg,#349be5,#0874cd)}.ghd-tile:active .ghd-action-icon{opacity:.8}@keyframes gh-store-art-in{from{opacity:0}to{opacity:1}}`}</style>
       <Focusable className={`ghd-scroller ${lowered ? "ghd-lowered" : ""}`} ref={scroller} data-game-hub={pickedApp?true:undefined} data-welcome-hub={welcomeSelected?true:undefined} data-expanded={expanded} flow-children="column">
         <div className="ghd-top-space" />

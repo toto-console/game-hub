@@ -5,10 +5,10 @@ import {footerSelector} from './center-footer';
 import type {PatchFunction} from './social-entry';
 
 type Bounds={x:number;y:number;width:number;height:number};
-type Events={GoBack?:()=>void;GetBounds?:()=>Bounds;SetBounds?:(x:number,y:number,width:number,height:number)=>void;SetVisible?:(visible:boolean)=>void;on:(name:string,fn:(...args:any[])=>void)=>void;off:(name:string,fn:(...args:any[])=>void)=>void};
+type Events={PostMessage?:(channel:string,payload:string)=>void;GoBack?:()=>void;GetBounds?:()=>Bounds;SetBounds?:(x:number,y:number,width:number,height:number)=>void;SetVisible?:(visible:boolean)=>void;on:(name:string,fn:(...args:any[])=>void)=>void;off:(name:string,fn:(...args:any[])=>void)=>void};
 type Browser={History?:{index:number;entries:{url:string}[]};LoadURL?:(url:string)=>void;m_refKeyboard?:{ShowVirtualKeyboard:()=>void};URL:string;DisplayURL:string;LoadErrorCode?:number|null;BIsLoadingURL:()=>boolean;GetBrowser:()=>Events};
 type Header={IncrementHideHeader:()=>void;DecrementHideHeader:()=>void;GetCurrentBrowserAndBackstack:()=>{browser?:Browser;bExternal?:boolean};SetCurrentBrowserAndBackstack:(...args:any[])=>void};
-export type WebWindow={NavigateToSteamWeb?:(url:string)=>void;VirtualKeyboardManager?:{IsShowingVirtualKeyboard?:{Value:boolean}};BrowserWindow:Window;LocationPathName:string;HeaderStore:Header;m_StoreBrowser?:Browser;IsGamepadUIOverlayWindow:()=>boolean;IsAnyVRWindow:()=>boolean;GetShowingGlobalModal:()=>unknown;MenuStore:{GetOpenSideMenu:()=>number};m_history:{location?:{state?:{initialIndex?:number}};goBack?:()=>void;listen:(fn:(location:{pathname:string})=>void)=>()=>void}};
+export type WebWindow={Navigate?:(path:string)=>void;NavigateToSteamWeb?:(url:string)=>void;VirtualKeyboardManager?:{IsShowingVirtualKeyboard?:{Value:boolean}};BrowserWindow:Window;LocationPathName:string;HeaderStore:Header;m_StoreBrowser?:Browser;IsGamepadUIOverlayWindow:()=>boolean;IsAnyVRWindow:()=>boolean;GetShowingGlobalModal:()=>unknown;MenuStore:{GetOpenSideMenu:()=>number};m_history:{location?:{state?:{initialIndex?:number}};goBack?:()=>void;listen:(fn:(location:{pathname:string})=>void)=>()=>void}};
 type Adapter={appearance:(url:string,applied:boolean)=>void;begin:(url?:string)=>void;refresh:()=>void;original:()=>void;dispose:()=>void};
 const adapters=new WeakMap<object,Adapter>();
 let owner:()=>object|undefined=()=>undefined;
@@ -37,7 +37,7 @@ export function compatibleSteamPage(raw:unknown):boolean{
 }
 const samePage=(a:string,b:string)=>{try{const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
 /** Main Big Picture shell only; never reaches into the Store/Community document. */
-export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:PatchFunction,original:symbol,modules:unknown,profileEnabled:()=>boolean=()=>false,openMessage?:(id:string)=>void):Adapter{
+export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:PatchFunction,original:symbol,modules:unknown,profileEnabled:()=>boolean=()=>false,openMessage?:(id:string)=>void,coverFor?:(id:number,name:string)=>Promise<string|undefined>,deliverCover?:(url:string,id:number,src:string)=>Promise<unknown>):Adapter{
  let connected=false,session=false,recovery=false,entered=false,deadline=0,held=false,disposed=false,failed=false;
  let pendingProfile='',profileTarget='',profileReady=false,profileFailed=false;
  // Steam retains one MainBrowser across Store and Community sessions.
@@ -144,7 +144,22 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   const start=(url:string)=>{if(pendingProfile&&(!url||url==='about:blank'))return;if(storeSession()&&profile(url)&&!next.URL.startsWith('https://store.steampowered.com/'))return;if(profile(url)&&next.URL.startsWith('https://store.steampowered.com/'))storeEntry=undefined;const keep=(held||!!pendingProfile||profileEnabled())&&profile(url);pendingProfile=keep?url:'';profileTarget=profile(url)?url:'';profileReady=false;profileFailed=false;if(keep)deadline=Date.now()+8000;secureURL='';loaded=false;blocked=false;if(!keep)release();else {view.SetVisible?.(false);hiddenViews.add(view);refresh();}};
   listen('message',(channel:string,payload?:string)=>{
    if(main.LocationPathName!=='/steamweb'||!profileEnabled()||!profile(next.URL)||header.GetCurrentBrowserAndBackstack().browser!==next)return;
+   if(channel==='GameHubProfileCover'&&coverFor&&deliverCover&&!blocked&&typeof payload==='string'&&payload.length<512){
+    try{
+     const {id,name}=JSON.parse(payload),page=next.URL;
+     if(!Number.isSafeInteger(id)||id<=0||id>0xffffffff||typeof name!=='string'||!name||name.length>200)return;
+     void coverFor(id,name).then(src=>{
+      if(src&&!disposed&&!blocked&&samePage(page,next.URL)&&main.LocationPathName==='/steamweb'&&header.GetCurrentBrowserAndBackstack().browser===next)
+       return deliverCover(page,id,src);
+     }).catch(()=>{});
+    }catch{/* Ignore an invalid artwork request. */}
+    return;
+   }
    if(channel==='GameHubProfileReady'&&(!profileTarget||samePage(profileTarget,next.URL))&&!blocked&&typeof payload==='string'&&samePage(payload,next.URL)){profileTarget=next.URL;profileReady=true;profileFailed=false;refresh();return;}
+   if(channel==='GameHubProfileStore'&&!blocked&&typeof payload==='string'&&/^[1-9]\d{0,9}$/.test(payload)&&Number(payload)<=0xffffffff){
+    main.Navigate?.('/game-hub/store/'+payload);
+    return;
+   }
    if(channel==='GameHubProfileMessage'&&typeof payload==='string'&&/^7656119\d{10}$/.test(payload)){openMessage?.(payload);return;}
    if(channel==='GameHubProfileOpen'&&next.LoadURL&&typeof payload==='string'){try{const request=JSON.parse(payload);if(!profile(request.url)||!profile(request.returnURL)||!samePage(request.returnURL,next.URL)||samePage(request.url,next.URL))return;profileParents.push(request.returnURL);if(profileParents.length>30)profileParents.shift();adapter.begin(request.url);next.LoadURL(request.url);}catch{/* Ignore malformed navigation requests. */}return;}
    if(channel==='GameHubProfileKeyboard'){next.m_refKeyboard?.ShowVirtualKeyboard();refresh();return;}

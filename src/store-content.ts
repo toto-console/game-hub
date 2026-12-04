@@ -9,7 +9,7 @@ export function parseStoreItems(featured:any,categories:any):StoreItem[]{
  }return result;
 }
 let cached:StoreItem[]=[],last=0,pending:Promise<StoreItem[]>|undefined;
-export function boundedJSON(url:string){let timer:ReturnType<typeof setTimeout>;return Promise.race([fetchNoCors(url).then(r=>r.json()),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('Steam content timed out')),8000);})]).finally(()=>clearTimeout(timer));}
+export async function boundedJSON(url:string){let timer:ReturnType<typeof setTimeout>;return Promise.race([fetchNoCors(url).then(r=>r.json()),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('Steam content timed out')),8000);})]).finally(()=>clearTimeout(timer));}
 let categoryRequest:ReturnType<typeof boundedJSON>|undefined, categoryExpiry=0;
 export function featuredCategories(){
  if(!categoryRequest||Date.now()>=categoryExpiry){
@@ -18,6 +18,7 @@ export function featuredCategories(){
  }
  return categoryRequest;
 }
+export function cachedStoreItems(){return cached;}
 export function loadStore():Promise<StoreItem[]>{
  if(cached.length&&Date.now()-last<15*60_000)return Promise.resolve(cached);if(pending)return pending;
  pending=Promise.allSettled([boundedJSON('https://store.steampowered.com/api/featured'),featuredCategories()]).then(r=>{const items=parseStoreItems(r[0].status==='fulfilled'?r[0].value:undefined,r[1].status==='fulfilled'?r[1].value:undefined);if(items.length){cached=items;last=Date.now();}return cached;}).finally(()=>{pending=undefined;});return pending;

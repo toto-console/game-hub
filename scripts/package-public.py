@@ -15,6 +15,12 @@ art_paths = re.findall(r'127\.0\.0\.1:1337/plugins/Game Base Social/assets/([\w.
 for name in set(art_paths):
  asset=root/'dist/assets'/name
  runtime.append(asset);source.append(asset)
+wallpapers=sorted((root/'src/home/wallpapers').glob('*.webp'))
+if len(wallpapers)!=10:raise ValueError('Expected ten Welcome wallpapers')
+for wallpaper in wallpapers:
+ asset=root/'dist/assets/welcome'/wallpaper.name
+ if asset.read_bytes()!=wallpaper.read_bytes():raise ValueError('Stale Welcome wallpaper')
+ runtime.append(asset);source.append(asset)
 for folder in ['py_modules','licenses','third_party','store-theme']:
  files=[p for p in (root/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts]
  runtime+=files;source+=files

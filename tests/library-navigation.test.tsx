@@ -4,8 +4,10 @@ import {render,act,cleanup,waitFor} from '@testing-library/react';
 const fixture=vi.hoisted(()=>({apps:Array.from({length:12},(_,i)=>({appid:i+1,display_name:`Game ${i+1}`,app_type:1,installed:true}))}));
 vi.mock('@decky/api',()=>({callable:()=>vi.fn()}));
 vi.mock('@decky/ui',async()=>{const React=await import('react');return {Navigation:{Navigate:vi.fn()},GamepadButton:{BUMPER_LEFT:4,BUMPER_RIGHT:5},Focusable:React.forwardRef(({children,focusClassName,noFocusRing,onActivate,onCancelButton,'flow-children':flow,...props}:any,ref:any)=><div {...props} ref={ref} tabIndex={0} onClick={onActivate}>{children}</div>)};});
-vi.mock('../src/home/GameDetail',()=>({GameDetail:()=>null}));
+vi.mock('../src/home/GameDetail',()=>({GameDetail:({back}:any)=><button onClick={back}>Back to Library</button>}));
 vi.mock('../src/themedeck-adapter',()=>({useSoundtrackScope:vi.fn()}));
+vi.mock('../src/downloads-live',()=>({useDownloadsSnapshot:()=>({rows:[{appid:4,status:'Downloading',section:'active',percent:32}]})}));
+vi.mock('../src/game-action',()=>({gameAction:()=>({kind:'downloads'})}));
 vi.mock('../src/library-live',()=>({useLibraryRevision:()=>0}));
 vi.mock('../src/home/upstream/components',()=>({FOCUSED_CLASS:'ghd-focused',GameTile:({app,onActivate}:any)=><button className="ghd-tile" onClick={onActivate}>{app.display_name}</button>}));
 vi.mock('../src/library-data',()=>({SHORTCUT:1073741824,lastPlayed:()=>0,isInstalled:(a:any)=>a.installed,readLibrary:()=>({ready:true,entries:fixture.apps,collections:[],favorites:[]})}));
@@ -22,3 +24,18 @@ it('contains held Up at the tabs and all tab edges without losing focus to Steam
 it('contains held arrows on Sort and keyboard Up at the header',async()=>{render(<LibraryTab back={vi.fn()}/>);await waitFor(()=>expect(document.activeElement?.classList.contains('ghd-tile')).toBe(true));const sort=document.querySelector<HTMLElement>('.ghl-sort')!;sort.focus();for(let i=0;i<20;i++)expect(direction(11)).toBe(false);expect(document.activeElement).toBe(sort);direction(9);const tab=document.activeElement;for(let i=0;i<20;i++){let accepted=true;act(()=>{accepted=tab!.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',repeat:true,bubbles:true,cancelable:true}));});expect(accepted).toBe(false);}expect(document.activeElement).toBe(tab);});
 
  it('plays confirmation when opening a Library game',async()=>{const {setSelectionSound}=await import('../src/navigation');const sound=vi.fn();setSelectionSound(sound);try{render(<LibraryTab back={vi.fn()}/>);await waitFor(()=>expect(document.activeElement?.classList.contains('ghd-tile')).toBe(true));act(()=>document.querySelector<HTMLElement>('.ghd-tile')!.click());expect(sound).toHaveBeenCalledOnce();}finally{setSelectionSound(()=>{});}});
+
+it('returns from a downloading game to its collection tile and scroll position',async()=>{
+ const home=vi.fn();
+ const view=render(<LibraryTab initialView="collection" back={home}/>);
+ const progress=view.getByRole('progressbar',{name:'Downloading'});
+ const tile=progress.closest('.ghl-cell')!.querySelector<HTMLElement>('.ghd-tile')!;
+ const grid=tile.closest<HTMLElement>('.ghl-grid')!;
+ await waitFor(()=>expect(document.activeElement?.closest('.ghl-grid')).toBe(grid));
+ grid.scrollTop=180;
+ act(()=>tile.click());
+ act(()=>view.getByText('Back to Library').click());
+ await waitFor(()=>expect(document.activeElement).toBe(tile));
+ expect(grid.scrollTop).toBe(180);
+ expect(home).not.toHaveBeenCalled();
+});

@@ -152,6 +152,7 @@ export function GameTile({
   size,
   preferredFocus,
   onFocus,
+  libraryBadge = false,
   art = "portrait",
   onActivate,
 }: {
@@ -159,12 +160,13 @@ export function GameTile({
   size?: TileProps["size"];
   preferredFocus?: boolean;
   onFocus?: (app: App, el: HTMLElement) => void;
+  libraryBadge?: boolean;
   art?: "portrait" | "hero";
   onActivate?: () => void;
 }) {
  useLanguage();
   const release = app.rt_steam_release_date;
-  const showEra = size === "home" && app.app_type === APP_TYPE_GAME && release && release > 0;
+  const showEra = (size === "home" || libraryBadge) && app.app_type === APP_TYPE_GAME && release && release > 0;
   const running = runningAppId() === app.appid;
   const playable = isInstalled(app) || app.app_type === APP_TYPE_SHORTCUT;
   return (

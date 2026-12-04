@@ -37,3 +37,19 @@ it('opens messages when the companion backend starts before frontend registratio
  expect(parseDiscordState(await steamcordCall('get_state')).connected).toBe(true);
  expect(call).toHaveBeenCalledWith('loader/call_plugin_method','Steamcord','get_state');
 });
+
+it('activates a freshly unpacked companion once and respects an explicit disable',async()=>{
+ const {offerBundledSteamcord}=await import('../src/steamcord-adapter');
+ vi.stubGlobal('DeckyPluginLoader',{plugins:[]});
+ let disabled:string[]=[];
+ const call=vi.fn(async(route:string,...args:unknown[])=>{
+  if(route==='utilities/settings/get')return disabled;
+  if(args.includes('bundled_steamcord_install'))return {artifact:'bundle',digest:'test',installedHere:true};
+  if(args.includes('get_state'))throw Error('not registered');
+ });
+ vi.stubGlobal('DeckyBackend',{call});
+ await Promise.all([offerBundledSteamcord(),offerBundledSteamcord()]);
+ expect(call.mock.calls.filter(([r])=>r==='utilities/enable_plugin')).toHaveLength(1);
+ call.mockClear();disabled=['Steamcord'];await offerBundledSteamcord();
+ expect(call).not.toHaveBeenCalledWith('utilities/enable_plugin','Steamcord');
+});

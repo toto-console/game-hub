@@ -1,5 +1,5 @@
 import {playSound} from '../native-navigation-audio';
-import {scrollAxis} from './scroll-axis';
+import {alignedDestination,scrollAxis} from './scroll-axis';
 import {focusNavigation} from '../navigation';
 
 const arrows:Record<string,number>={ArrowUp:9,ArrowDown:10,ArrowLeft:11,ArrowRight:12};
@@ -43,22 +43,15 @@ export function bindStoreDirections(root:HTMLElement){
    const strip=best.closest<HTMLElement>('.strip');
    const top=scroll?.scrollTop??0,left=strip?.scrollLeft??0;
    const r=best.getBoundingClientRect();
-   const align=(start:number,end:number,low:number,high:number,offset:number,destination:number)=>{
-    // Project the tile into the final viewport while a previous move is settling.
-    const a=start+offset-destination,b=end+offset-destination;
-    if(a<low)return start+offset-low;
-    if(b>high)return end+offset-high;
-    return destination;
-   };
    let rowTarget:number|undefined,horizontal:number|undefined;
    if(scroll&&scroll.contains(best)){
     const viewport=scroll.getBoundingClientRect(),pad=Math.min(42,scroll.clientHeight*.055);
-    rowTarget=align(r.top,r.bottom,viewport.top+pad,viewport.bottom-pad,top,y.destination(scroll));
+    rowTarget=alignedDestination(r.top,r.bottom,viewport.top+pad,viewport.bottom-pad,top,y.destination(scroll));
    }
    if(scroll&&button===9&&(best.closest('nav')||best===scroll.querySelector(selector)))rowTarget=0;
    if(strip){
     const viewport=strip.getBoundingClientRect();
-    horizontal=align(r.left,r.right,viewport.left+5,viewport.right-5,left,x.destination(strip));
+    horizontal=alignedDestination(r.left,r.right,viewport.left+5,viewport.right-5,left,x.destination(strip));
    }
    focusNavigation(best);
    if(scroll&&rowTarget!==undefined){

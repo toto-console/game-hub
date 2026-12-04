@@ -12,6 +12,28 @@ const readSystem=callable<[],SystemData>('welcome_system');
 export function useWelcomeData(active:boolean,app?:App){
  const [social,setSocial]=useState<{friends:Snapshot;inbox?:Inbox;controllers:string[]}>({friends:{kind:'loading',friends:[],detail:''},controllers:[]});
  const [system,setSystem]=useState<SystemData>({}),[store,setStore]=useState<StoreItem[]>([]),[news,setNews]=useState<CenterNews[]>([]),[game,setGame]=useState<GameData>();
+ const [captures,setCaptures]=useState<string[]>([]);
+ useEffect(()=>{
+  if(!active)return;
+  let current=true;
+  const refresh=async()=>{
+   try{
+    const screenshots=(window as any).SteamClient?.Screenshots;
+    const [last,range]=await Promise.allSettled([
+     screenshots?.GetLastScreenshotTaken?.(),screenshots?.GetAllAppsLocalScreenshotsRange?.(0,31)
+    ]);
+    const recent=range.status==='fulfilled'&&Array.isArray(range.value)?[...range.value].sort((a,b)=>b.nCreated-a.nCreated):[];
+    const urls=new Set<string>();
+    for(const shot of [last.status==='fulfilled'?last.value:undefined,...recent]){
+     const path=shot?.strUrl;
+     if(typeof path==='string'&&/^screenshots\/[\w./%-]+$/.test(path)&&!path.includes('..'))urls.add('https://steamloopback.host/'+path);
+    }
+    if(current&&(urls.size||last.status==='fulfilled'&&range.status==='fulfilled'))setCaptures([...urls]);
+   }catch{/* Keep the previous captures while Steam reconnects. */}
+  };
+  void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh();},60000);
+  return ()=>{current=false;clearInterval(timer);};
+ },[active]);
  const [refreshed,setRefreshed]=useState(0);
  useEffect(()=>{if(!active)return;let disposed=false,busy=false,contentTime=0,systemTime=0;
   const live=()=>{if(document.hidden)return;let friends:Snapshot={kind:'unavailable',friends:[],detail:'Reconnect to Steam'},inbox:Inbox|undefined;
@@ -28,5 +50,5 @@ export function useWelcomeData(active:boolean,app?:App){
   document.addEventListener('visibilitychange',live);
   return()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',live);};
  },[active,app?.appid]);
- return {...social,system,store,news,game,refreshed};
+ return {...social,system,store,news,game,refreshed,captures};
 }

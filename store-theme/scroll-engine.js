@@ -29,7 +29,7 @@ function createScrollAxis(axis, rate, motionAllowed) {
             stop();
             return;
         }
-        const dt = Math.min(.05, (now - last) / 1000);
+        const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
         last = now;
         const offset = position - target, drive = velocity + rate * offset, decay = Math.exp(-rate * dt);
         position = target + (offset + drive * dt) * decay;

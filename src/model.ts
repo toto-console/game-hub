@@ -4,7 +4,7 @@ import type {SteamGroupAdapter} from './groups';
 import type {SteamVoiceAdapter} from './voice';
 import type {MessagesBridge} from './messages';
 
-export type Friend = { id: string; name: string; state: 'playing' | 'online' | 'away' | 'offline'; game?: string; platform?: FriendPlatform; avatar?: string };
+export type Friend = { id: string; name: string; state: 'playing' | 'online' | 'away' | 'offline'; game?: string; gameAppId?:number; platform?: FriendPlatform; avatar?: string };
 
 export type Snapshot = { kind: 'ready' | 'unavailable' | 'loading'; friends: Friend[]; detail: string };
 
@@ -107,7 +107,7 @@ export function readSteamFriends(host: unknown): Snapshot {
 
         state: !p.is_online || p.m_ePersonaState===7 ? 'offline' : p.is_ingame ? 'playing' : p.is_awayOrSnooze ? 'away' : 'online',
 
-        game,
+        game, gameAppId:p.is_online&&p.is_ingame&&Number.isSafeInteger(p.m_unGamePlayedAppID)&&Number(p.m_unGamePlayedAppID)>0?Number(p.m_unGamePlayedAppID):undefined,
         platform:p.is_online&&p.is_ingame&&p.m_ePersonaState!==7?friendPlatform(p.m_eGamingDeviceType):undefined,
 
         avatar:safeAvatar(p.avatar_url_medium)});

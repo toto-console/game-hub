@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {watchPostGame} from '../src/home/post-game-return';
+import {watchPostGame,backFromGameMenu} from '../src/home/post-game-return';
 
 function session(enabled=true){
   let onLife:(event:any)=>void, onRoute:(location:{pathname:string},action?:string)=>void;
@@ -20,6 +20,25 @@ describe('Steam game return',()=>{
   it('returns to the tile screen if Steam restores a stale same-game detail entry on Back',()=>{
     const s=session();s.go('/game-hub/home/library');s.go('/game-hub/post-game/123');s.go('/library/app/123','POP');
     expect(s.history.replace).toHaveBeenCalledWith('/game-hub/home/library');
+  });
+  it('keeps the exited app through intermediate Home navigation',()=>{
+    const s=session();s.life(true,123);s.go('/apprunning');s.life(false,123);
+    s.go('/library/home');s.go('/library/app/123');
+    expect(s.history.replace).toHaveBeenCalledWith('/game-hub/post-game/123');
+  });
+  it('handles Back before Steam can restore a native history entry',()=>{
+    const s=session(),back=vi.fn();
+    s.go('/game-hub/home/library');s.life(true,123);s.go('/apprunning');s.life(false,123);
+    s.go('/library/app/123');s.go('/game-hub/post-game/123');
+    backFromGameMenu(s.history,back);
+    expect(back).not.toHaveBeenCalled();
+    expect(s.history.replace).toHaveBeenLastCalledWith('/game-hub/home/library');
+  });
+  it('keeps normal Back when the menu was opened directly from GameHub',()=>{
+    const s=session(),back=vi.fn();
+    s.go('/game-hub/home');s.go('/game-hub/post-game/123');
+    backFromGameMenu(s.history,back);
+    expect(back).toHaveBeenCalledOnce();
   });
   it('allows deliberate navigation to native game details',()=>{
     const s=session();s.go('/game-hub/post-game/123');s.go('/library/app/123','PUSH');

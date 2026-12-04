@@ -7,4 +7,24 @@ export const detailCSS=`
 .gh-achievement-emblem img{width:100%;height:100%;object-fit:contain;border-radius:.5vw}
 .gh-achievement-earned .gh-achievement-emblem{border-color:#e6cf8f;color:#e6cf8f}
 .gh-activity-caption h3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gh-library-detail .gh-detail-hero{display:flex;align-items:flex-end;min-height:61vh;padding:5vh 6.4vw 3vh}
+.gh-library-detail .gh-detail-logo{max-height:20vh;margin-bottom:3vh}
+.gh-library-detail .gh-home-summary>.gh-detail-control{min-height:16vh;background:rgba(12,15,21,.86)}
+.gh-library-overview{min-height:96vh;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:5vh}
+.gh-library-overview .gh-detail-hero{flex:1}
+.gh-library-overview .gh-home-summary{margin-bottom:0}
+.gh-library-detail .gh-detail-section{padding-left:6.4vw}
+.gh-library-about{margin-right:6.4vw}
+.gh-library-reading{box-sizing:border-box;padding:2vh 1.5vw;max-width:72vw;background:rgba(12,15,21,.86)}
+.gh-library-reading p{margin:0;font-size:1.45vw;line-height:1.45}
+.gh-library-progress{color:#dce2eb}
+@keyframes gh-library-reveal{from{opacity:0}to{opacity:1}}
+@keyframes gh-library-rise{from{opacity:0;transform:translateY(1.4vh)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .gh-home-module[data-motion=true] .gh-library-detail{animation:gh-library-reveal 280ms ease-out both}
+ .gh-home-module[data-motion=true] .gh-library-detail .gh-detail-copy{animation:gh-library-rise 420ms 90ms ease-out backwards}
+ .gh-home-module[data-motion=true] .gh-library-detail .gh-home-summary>.gh-detail-control{animation:gh-library-rise 380ms 200ms ease-out backwards;animation-timeline:auto}
+ .gh-home-module[data-motion=true] .gh-library-detail .gh-home-summary>:nth-child(2){animation-delay:255ms}
+ .gh-home-module[data-motion=true] .gh-library-detail .gh-home-summary>:nth-child(3){animation-delay:310ms}
+}
 `;

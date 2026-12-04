@@ -72,3 +72,24 @@ it('assigns a single progress tier at each threshold and counts only fully compl
  }
  expect(document.querySelector('.ghp-platinum-total strong')?.textContent).toBe('1');
 });
+
+it('requests square artwork for visible trophy rows and retains the Steam cover on failure',async()=>{
+ const registerInput=vi.fn();
+ const post=vi.fn();
+ vi.stubGlobal('SteamClient',{BrowserView:{PostMessageToParent:post,RegisterForMessageFromParent:registerInput}});
+ vi.stubGlobal('IntersectionObserver',class{
+  constructor(private callback:(rows:unknown[])=>void){}
+  observe(target:Element){queueMicrotask(()=>this.callback([{target,isIntersecting:true}]));}
+  unobserve(){} disconnect(){}
+ });
+ try{
+  setup().click(2);
+  await vi.waitFor(()=>expect(post).toHaveBeenCalledWith('GameHubProfileCover',JSON.stringify({id:1,name:'Real Game'})));
+  const image=document.querySelector<HTMLImageElement>('.ghp-trophy-game>img')!;
+  const fallback=image.src;
+  expect(registerInput).not.toHaveBeenCalled();
+  document.dispatchEvent(new CustomEvent('gamehub-profile-cover',{detail:{id:1,src:'https://cdn2.steamgriddb.com/grid/example.png'}}));
+  expect(image.src).toContain('/grid/example.png');
+  image.dispatchEvent(new Event('error'));expect(image.src).toBe(fallback);
+ }finally{vi.unstubAllGlobals();}
+});

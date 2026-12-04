@@ -9,7 +9,7 @@ export function mediaItems(d:any):MediaItem[]{
 }
 export function MediaViewer({items,index,select,close}:{items:MediaItem[];index:number;select:(n:number)=>void;close:()=>void}){
  const root=useRef<HTMLDivElement>(null),video=useRef<HTMLVideoElement>(null),item=items[index];
- useEffect(()=>{focusNavigation(root.current?.querySelector('.cs-control'))},[index]);
+ useEffect(()=>{focusNavigation(root.current?.querySelector('.cs-control'))},[]);
  const [error,setError]=useState('');
  useEffect(()=>{
   const el=video.current;setError('');
@@ -24,7 +24,7 @@ export function MediaViewer({items,index,select,close}:{items:MediaItem[];index:
   return()=>{el.pause();stream?.destroy();el.removeAttribute('src');el.load()};
  },[item?.url,item?.video]);
  if(!item)return null;
- const button=(label:string,fn:()=>void)=><StoreAction noFocusRing className="cs-control" focusClassName="cs-focus" onActivate={fn}>{label}</StoreAction>;
+ const button=(label:string,fn:()=>void)=><StoreAction key={label} noFocusRing className="cs-control" focusClassName="cs-focus" onActivate={fn}>{label}</StoreAction>;
  return <div className="cs-viewer" ref={root} role="dialog" aria-label={item.name}>
  {item.video?<video key={item.url} ref={video} controls poster={item.thumb}/>:<img src={item.url} alt={item.name}/>}
  {error&&<p role="alert">{error}</p>}<div className="cs-media-tools">{button('Previous',()=>select((index+items.length-1)%items.length))}

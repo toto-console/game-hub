@@ -11,7 +11,7 @@ export function steamcordAvailable(){
  // metadata or register the companion after Game Hub has already mounted.
  return typeof backend()?.call==='function' && (!plugin?.version || /^v?1(?:\.|$)/.test(plugin.version));
 }
-const methods=new Set(['get_state','get_friends','get_profile','get_dm_channels','get_guilds_vc','get_text_channels','get_messages','send_message','join_vc','toggle_mute','toggle_deafen','disconnect_vc']);
+const methods=new Set(['get_state','get_friends','get_profile','get_dm_channels','get_guilds_vc','get_text_channels','get_messages','send_message','join_vc','toggle_mute','toggle_deafen','get_local_mute','set_local_mute','disconnect_vc']);
 export async function steamcordCall(method:string,...args:unknown[]){
  if(!steamcordAvailable())throw Error('Steamcord is disabled or its backend is unavailable.');
  if(!methods.has(method)||!backend()?.call)throw Error('This Steamcord integration is unavailable.');
@@ -50,10 +50,40 @@ export function parseMessages(v:unknown):DiscordMessage[]{return list(v).filter(
 const pending=new Set<string>();
 export async function sendDiscordMessage(account:string,channel:string,body:string){if(!snowflake(channel)||!body.trim())throw Error('Enter a message first.');const key=account+':'+channel;if(pending.has(key))throw Error('A message is already being sent.');pending.add(key);try{const state=parseDiscordState(await steamcordCall('get_state'));if(!state.connected||state.me?.id!==account)throw Error('Discord account changed. Reopen Steamcord.');const result=await steamcordCall('send_message',channel,body.trim());if(result!==true)throw Error('Steamcord did not confirm sending. Your draft is preserved; check history before retrying.');}finally{pending.delete(key);}}
 
-export async function offerBundledSteamcord(){
+let companionRequest:Promise<boolean>|undefined;
+export function startBundledSteamcord(){
+ let stopped=false,timer:ReturnType<typeof setTimeout>,attempt=0;
+ async function check(){
+  if(stopped)return;
+  if(await offerBundledSteamcord().catch(()=>false))return;
+  if(!stopped&&++attempt<7)timer=setTimeout(check,Math.min(500*2**attempt,5000));
+ }
+ timer=setTimeout(check,250);
+ return ()=>{stopped=true;clearTimeout(timer);};
+}
+export function offerBundledSteamcord(){
+ if(!companionRequest)companionRequest=activateCompanion().finally(()=>{companionRequest=undefined;});
+ return companionRequest;
+}
+async function activateCompanion(){
  const host=(window as any).DeckyBackend;
- if(!host||decky()?.plugins.some(p=>p.name==='Steamcord'))return;
+ const present=()=>decky()?.plugins?.some(p=>p.name==='Steamcord');
+ if(present())return true;
+ if(!host)return false;
  const offer=await host.call('loader/call_plugin_method','Game Base Social','bundled_steamcord_install');
- if(offer?.artifact&&offer.digest&&!decky()?.plugins.some(p=>p.name==='Steamcord'))
-  await host.call('utilities/install_plugin',offer.artifact,'Steamcord',steamcordVersion,offer.digest,0);
+ if(present())return true;
+ if(!offer?.artifact||!offer.digest)return false;
+ const disabled=await host.call('utilities/settings/get','disabled_plugins',[]);
+ if(!Array.isArray(disabled))return false;
+ if(disabled.includes('Steamcord')||present())return true;
+ if(offer.installedHere){
+  // Decky takes its directory snapshot before Game Hub unpacks its companion.
+  const registered=await host.call('loader/get_plugins');
+  if(Array.isArray(registered)&&registered.some(p=>p?.name==='Steamcord'))return true;
+  if(!present()){
+   try{await host.call('utilities/enable_plugin','Steamcord');return true;}catch{/* Fall back to Decky's install prompt. */}
+  }
+ }
+ if(!present())await host.call('utilities/install_plugin',offer.artifact,'Steamcord',steamcordVersion,offer.digest,0);
+ return true;
 }

@@ -3,8 +3,6 @@ import {followVertical,wheelVertical} from '../scroll-engine';
 import {T} from "../../i18n";
 import {useDownloadsSnapshot} from '../../downloads-live';
 import {openNativeLibraryRecovery} from '../native-library';
-import {gameAction} from '../../game-action';
-import {openGameHubDetails} from './steam';
 import {GameDetail} from '../GameDetail';
 import {useSoundtrackScope} from '../../themedeck-adapter';
 import {Focusable,GamepadButton,Navigation} from '@decky/ui';
@@ -23,7 +21,7 @@ let detailAppId:number|undefined;
 const preferenceKey='game-hub.library.view.v1';
 function preferences(){try{return JSON.parse(sessionStorage.getItem(preferenceKey)??'{}');}catch{return {};}}
 const LibraryTile=memo(function LibraryTile({app,first,progress,onOpen}:{onOpen:(app:LibraryApp)=>void;app:LibraryApp;first:boolean;progress?:Transfer;revision:number}){
- return <div className="ghl-cell" data-library-id={app.appid}><GameTile app={app} size="small" preferredFocus={first} onActivate={()=>onOpen(app)}/>{progress&&<div className="ghl-progress"><span>{progress.status}{progress.percent!==undefined?` · ${Math.round(progress.percent)}%`:''}</span><progress max={100} value={progress.percent} aria-label={progress.status}/></div>}</div>;
+ return <div className="ghl-cell" data-library-id={app.appid}><GameTile app={app} size="small" libraryBadge preferredFocus={first} onActivate={()=>onOpen(app)}/>{progress&&<div className="ghl-progress"><span>{progress.status}{progress.percent!==undefined?` · ${Math.round(progress.percent)}%`:''}</span><progress max={100} value={progress.percent} aria-label={progress.status}/></div>}</div>;
 });
 function Control({children,active,onActivate,className=''}:{children:React.ReactNode;active?:boolean;onActivate:()=>void;className?:string}){
  return <Focusable className={`ghl-control ${className} ${active?'ghl-active':''}`} focusClassName={FOCUSED_CLASS} noFocusRing onActivate={onActivate}>{children}</Focusable>;
@@ -51,7 +49,12 @@ export function LibraryTab({initialView='installed',back}:{initialView?:string;b
  const state=useRef({menu,key,list,tab});state.current={menu,key,list,tab};
  const vertical=useMemo(()=>scrollAxis('y'),[]);
  const remember=useCallback(()=>{const g=grid.current;if(!g)return;const previous=memories.get(state.current.key);const selected=g.querySelector<HTMLElement>('.ghd-focused')?.closest<HTMLElement>('[data-library-id]');memories.set(state.current.key,{id:selected?Number(selected.dataset.libraryId):previous?.id,top:g.scrollTop});},[]);
- const openGame=useCallback((a:LibraryApp)=>{playSelectionSound();remember();if(gameAction(window as any,a).kind==='downloads'){openGameHubDetails(a);return;}detailAppId=a.appid;setSelectedGame(a);},[remember]);
+ const openGame=useCallback((a:LibraryApp)=>{
+  playSelectionSound();
+  memories.set(state.current.key,{id:a.appid,top:grid.current?.scrollTop??0});
+  detailAppId=a.appid;
+  setSelectedGame(a);
+ },[]);
  useEffect(()=>{try{sessionStorage.setItem(preferenceKey,JSON.stringify({filter,sort,tab}));}catch{}},[filter,sort,tab]);
  useLayoutEffect(()=>{
   vertical.stop();if(selectedGame)return;
@@ -99,7 +102,7 @@ export function LibraryTab({initialView='installed',back}:{initialView?:string;b
   for(const ev of ['focusin','vgp_onfocus'])r.addEventListener(ev,focus,true);
   return()=>{vertical.stop();r.removeEventListener('wheel',wheel);remember();for(const ev of ['keydown','vgp_ondirection','vgp_onbuttondown'])r.removeEventListener(ev,handler,true);for(const ev of ['focusin','vgp_onfocus'])r.removeEventListener(ev,focus,true);};
  },[back]);
- return <><div hidden={!!selectedGame}><Focusable ref={root} className="ghl-root" flow-children="column" onCancelButton={(e:any)=>{e?.stopPropagation?.();e?.preventDefault?.();if(menu)setMenu(false);else{remember();back();}}}>
+ return <><div inert={!!selectedGame} aria-hidden={!!selectedGame}><Focusable ref={root} className="ghl-root" flow-children="column" onCancelButton={(e:any)=>{e?.stopPropagation?.();e?.preventDefault?.();if(menu)setMenu(false);else{remember();back();}}}>
   <header className="ghl-header"><span className="ghl-library-icon"><svg viewBox="0 0 32 32" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M3 3h6v6H3zm8 0h6v6h-6zm8 0h6v6h-6zM3 11h6v6H3zm8 0h6v6h-6zm8 0h6v4h-6zM3 19h6v6H3z"/><path d="M15 18c-3 0-4 2-5 6l-1 5c0 2 2 2 3 1l3-3h10l3 3c1 1 3 1 3-1l-1-5c-1-4-2-6-5-6z"/><path d="M15 21v5m-2.5-2.5h5" stroke="#111318" strokeWidth="1.8"/><circle cx="25" cy="22" r="1.2" fill="#111318"/><circle cx="27" cy="25" r="1.2" fill="#111318"/></svg></span><h1><T text="Game Library"/></h1></header>
   <Focusable className="ghl-tabs" flow-children="row" style={menu?{visibility:'hidden'}:undefined}>
    <Control active={tab==='installed'} onActivate={()=>{remember();setTab('installed');}}><T text="Installed"/></Control><Control active={tab==='collection'} onActivate={()=>{remember();setTab('collection');}}><T text="Your Collection"/></Control>

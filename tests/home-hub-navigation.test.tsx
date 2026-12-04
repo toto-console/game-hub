@@ -57,6 +57,19 @@ it('restores Welcome expanded before paint and rejects stale top-row focus until
  act(()=>game.focus());expect(v.getByText('Play')).toBeTruthy();
 });
 
+it.each(['Settings','Profile'])('Down from %s restores the selected game',label=>{
+ const v=render(<div className="ghd-root"><div className="ghd-topicons"><button>{label}</button></div><HomeTab goTab={()=>{}}/></div>);
+ const tile=v.getByRole('button',{name:'Selected game'});
+ const icon=v.getByRole('button',{name:label});
+ act(()=>tile.focus());
+ act(()=>icon.focus());
+ fireEvent(icon,new CustomEvent('vgp_ondirection',{bubbles:true,cancelable:true,detail:{button:10}}));
+ expect(document.activeElement).toBe(tile);
+ act(()=>icon.focus());
+ fireEvent.keyDown(icon,{key:'ArrowDown'});
+ expect(document.activeElement).toBe(tile);
+});
+
 it('releases header focus ownership when Welcome becomes inactive',()=>{
  rememberWelcome('achievements');
  const tree=(active:boolean)=><div className="ghd-root"><div className="ghd-topicons"/><HomeTab goTab={()=>{}} active={active}/></div>;

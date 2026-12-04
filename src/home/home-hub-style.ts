@@ -1,5 +1,14 @@
 import {homeSequence} from './console-motion';
 export const homeHubCSS=`
+.gh-library-backdrop[data-visible=true]{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .gh-home-module[data-motion=true] .gh-library-backdrop{transition:opacity 460ms ${homeSequence.blend}}
+}
+.gh-library-backdrop{opacity:0;position:absolute;inset:0;display:grid;gap:2px;overflow:hidden;background:#101723;pointer-events:none}
+.gh-library-backdrop>div{min-width:0;min-height:0;overflow:hidden;background:linear-gradient(145deg,#293d54,#10151e);display:grid;place-items:center}
+.gh-library-backdrop img{width:100%;height:100%;object-fit:cover;display:block}
+.gh-library-backdrop span{padding:1em;color:#cad6e3;text-align:center}
+.gh-library-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#060912d9,transparent 68%),linear-gradient(0deg,#060a10a8,transparent 68%,#070a1185)}
 .gh-home-game-stats{margin-left:auto;align-self:center;display:flex;gap:2.2vw;transform:translateY(-5vh);pointer-events:none;color:white;font-variant-numeric:tabular-nums}
 .gh-home-game-stats>span{display:inline-flex;align-items:center;justify-content:center;gap:.75vw;min-width:6.45vw;height:6.6vh;padding:0 1.15vw;border-radius:1.35vw;background:rgba(0,0,0,.84);font-size:1.65vw;font-weight:600;line-height:1;white-space:nowrap}
 .gh-home-game-stats svg{width:1.55vw;height:1.55vw;flex:none}
