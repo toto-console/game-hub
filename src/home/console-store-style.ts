@@ -58,5 +58,35 @@ export const storeStyle=`
 .cs-reward small{color:#c6d6e7}
 .cs-reward-preview :is(img,video){max-width:60vw;height:28vh;object-fit:contain}
 .cs-points [aria-disabled=true]{opacity:.55}
+
+.cs-store .cs-chips{display:flex;gap:.7em;overflow-x:auto;scrollbar-width:none;padding:.45em .25em}
+.cs-store .cs-chip{border-radius:2em;background:#292b2e;padding:.45em .9em;white-space:nowrap;flex:none}
+.cs-store .cs-chip.active{box-shadow:inset 0 0 0 1px silver;background:#414449}
+.cs-store .cs-discovery-shelf>header{position:static;display:flex;align-items:center;justify-content:space-between;height:auto;padding:0;margin:0 0 .6em}
+.cs-store .cs-discovery-shelf>header .cs-chip{font-size:clamp(12px,1.1vw,22px);margin-left:auto}
+.cs-store .cs-discovery-shelf small,.cs-gift-person small{display:block;font-size:.85em;color:#d3d5da}
+.cs-store .cs-shelf-loading{height:12vw;background:linear-gradient(105deg,#242629,#333639,#242629);border-radius:.5em}
+.cs-store .cs-game .cs-friend-avatar{position:static;width:1.4em;height:1.4em;border-radius:50%;object-fit:cover}
+.cs-store .cs-scroll article summary{background:transparent;text-shadow:0 1px 5px #111;border-inline-start:2px solid #ccc;padding:.4em .85em}
+.cs-store .cs-scroll article>p{background:radial-gradient(ellipse at left,#0008,transparent);text-shadow:0 1px 4px #111}
+.cs-store .cs-gift{display:grid;place-items:center;background:#090b10da;z-index:8}
+.cs-store .cs-gift-panel{box-sizing:border-box;background:linear-gradient(130deg,#30343a,#15171b 60%);border-radius:1.2em;width:min(88vw,42em);max-height:88vh;overflow:auto;padding:1.4em 2em;box-shadow:0 1em 4em #0008}
+.cs-store .cs-gift-menu .cs-gift-panel{width:max-content;max-width:90vw}
+.cs-store .cs-gift-panel .cs-control{padding:.6em 1em;margin:.2em;border-radius:.7em}
+.cs-store .cs-gift-panel .cs-gift-art{position:static;width:100%;height:16vh;object-fit:cover;border-radius:.6em}
+.cs-store .cs-gift-person{display:flex;align-items:center;gap:.65em;text-align:left}
+.cs-store .cs-gift-panel .cs-gift-person img{position:static;width:2.4em;height:2.4em;border-radius:50%}
+
+.cs-store .cs-chips>.cs-chip{width:auto;aspect-ratio:auto;min-height:2.2em;font-size:clamp(12px,1.2vw,24px)}
+.cs-store .cs-discovery .cs-game{width:clamp(130px,16.8vw,450px);aspect-ratio:1}
+.cs-store .cs-expanded .cs-actions{display:flex;flex-wrap:wrap;gap:.4em}
+.cs-store .cs-discovery .five .cs-game{width:100%}
+.cs-store .cs-discovery .cs-game span{opacity:1;background:linear-gradient(transparent,#0a0b0ee8 55%);padding:2.3em .7em .55em}
+.cs-store .cs-discovery .cs-game small{font-size:.75em}
+.cs-store .cs-gift-panel [aria-disabled=true]{opacity:.55}
+
+.cs-install{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#05070bd9;color:#fafafa}
+.cs-install-panel{width:min(36rem,88vw);max-height:89vh;overflow:auto;padding:clamp(1rem,3vh,2rem);border:1px solid #88919b;border-radius:1.25rem;background:linear-gradient(150deg,#30343b,#101216 75%);box-shadow:0 1rem 4rem #0008;animation:cs-install-in .18s ease-out}
+.cs-install-panel>img{width:100%;max-height:22vh;object-fit:cover;border-radius:.65rem}.cs-install-panel h2{margin:.6em 0 .25em}.cs-install-panel .cs-control{display:inline-flex;margin:.25em;padding:.5em 1.1em;border-radius:2em;background:#343940;color:white}.cs-install-panel [aria-pressed=true]{box-shadow:inset 0 0 0 1px #c5cbd1}.cs-install-panel footer{display:flex;justify-content:flex-end}.cs-install-panel .cs-focus,.cs-install-panel .cs-control:focus{outline:3px solid white}.cs-install-panel [aria-disabled=true]{opacity:.55}@keyframes cs-install-in{from{opacity:0;transform:translateY(.5rem)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.cs-install-panel{animation:none}}
 `;
 

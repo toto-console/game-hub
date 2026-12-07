@@ -73,7 +73,10 @@ export function useFocusReveal(root: RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
+export type TileNavRef = RefObject<{TakeFocus:()=>boolean}|null>;
+
 interface TileProps {
+  navRef?: TileNavRef;
   size?: "home" | "normal" | "small";
   label: ReactNode;
   preferredFocus?: boolean;
@@ -112,6 +115,7 @@ export function Tile(p: TileProps) {
   return (
     <Focusable
       ref={ref}
+      {...(p.navRef?{navRef:p.navRef}:{})}
       className={`ghd-tile ghd-tile-${p.size ?? "normal"} ${p.className ?? ""}`}
       focusClassName={FOCUSED_CLASS}
       noFocusRing
@@ -153,6 +157,7 @@ export function GameTile({
   preferredFocus,
   onFocus,
   libraryBadge = false,
+  separateCover = false,
   art = "portrait",
   onActivate,
 }: {
@@ -161,6 +166,7 @@ export function GameTile({
   preferredFocus?: boolean;
   onFocus?: (app: App, el: HTMLElement) => void;
   libraryBadge?: boolean;
+  separateCover?: boolean;
   art?: "portrait" | "hero";
   onActivate?: () => void;
 }) {
@@ -182,11 +188,11 @@ export function GameTile({
       className={playable ? "" : "ghd-not-installed"}
       badge={running ? <div className="ghd-badge">{t.running}</div> : undefined}
     >
-      <Art
+      {!separateCover&&<Art
         className="ghd-cover"
         sources={art === "hero" ? [...heroUrls(app), ...portraitUrls(app)] : portraitUrls(app)}
         fallback={<div className="ghd-cover-text">{app.display_name}</div>}
-      />
+      />}
     </Tile>
   );
 }
@@ -198,6 +204,7 @@ export function ActionTile({
   onFocus,
   size,
   accent,
+  navRef,
   className,
   preferredFocus,
 }: {
@@ -207,6 +214,7 @@ export function ActionTile({
   onFocus?: (el: HTMLElement) => void;
   size?: TileProps["size"];
   accent?: boolean;
+  navRef?: TileNavRef;
   className?: string;
   preferredFocus?: boolean;
 }) {
@@ -215,6 +223,7 @@ export function ActionTile({
     <Tile
       size={size}
       label={label}
+      navRef={navRef}
       preferredFocus={preferredFocus}
       onActivate={onActivate}
       onFocus={onFocus}
@@ -292,6 +301,7 @@ export function Card({
   title: string;
   description?: string;
   accent?: boolean;
+  navRef?: TileNavRef;
   preferredFocus?: boolean;
   onActivate: () => void;
 }) {

@@ -16,3 +16,4 @@ VISUAL-RESULTS.json
 preview/*snapshot.json
 preview/current-*
 !third_party/steamcord/Steamcord.zip
+!third_party/launch-curtain/Launch-Curtain.zip

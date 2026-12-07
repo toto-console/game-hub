@@ -1,3 +1,4 @@
+import {storeText} from './store-text';
 import {StoreAction} from './StoreAction';
 import {catalogItems} from './store-account';
 import {useEffect,useState} from 'react';
@@ -17,6 +18,6 @@ export function ProductCommunity({id}:{id:number}){
   }).catch(()=>{});
   return()=>{live=false};
  },[id]);
- return <>{news.length>0&&<section><h2>Official news</h2>{news.map(n=><StoreAction noFocusRing key={n.gid} className="cs-control cs-story" focusClassName="cs-focus" onActivate={()=>setArticle(article===n.gid?'':n.gid)}>{n.title}<small>{new Date(n.date*1000).toLocaleDateString()}</small>{article===n.gid&&<p>{new DOMParser().parseFromString(n.contents,'text/html').body.textContent}</p>}</StoreAction>)}</section>}
- {(summary||reviews.length>0)&&<section><h2>User reviews</h2><p>{summary}</p>{reviews.map(r=><StoreAction noFocusRing key={r.recommendationid} className="cs-control cs-story" focusClassName="cs-focus" onActivate={()=>setArticle(article===r.recommendationid?'':r.recommendationid)}>{r.voted_up?'Recommended':'Not recommended'}<p className={article===r.recommendationid?'':'cs-excerpt'}>{r.review}</p></StoreAction>)}</section>}</>;
+ return <>{news.length>0&&<section><h2>Official news</h2>{news.map(n=><StoreAction noFocusRing key={n.gid} className="cs-control cs-story" focusClassName="cs-focus" onActivate={()=>setArticle(article===n.gid?'':n.gid)}>{storeText(n.title)}<small>{new Date(n.date*1000).toLocaleDateString()}</small>{article===n.gid&&<p>{new DOMParser().parseFromString(n.contents,'text/html').body.textContent}</p>}</StoreAction>)}</section>}
+ {(summary||reviews.length>0)&&<section><h2>User reviews</h2><p>{summary}</p>{reviews.map(r=><StoreAction noFocusRing key={r.recommendationid} className="cs-control cs-story" focusClassName="cs-focus" onActivate={()=>setArticle(article===r.recommendationid?'':r.recommendationid)}>{r.voted_up?'Recommended':'Not recommended'}<p className={article===r.recommendationid?'':'cs-excerpt'}>{storeText(r.review)}</p></StoreAction>)}</section>}</>;
 }

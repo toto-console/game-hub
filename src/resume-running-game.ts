@@ -5,20 +5,43 @@ const origins=new WeakMap<Document,number>();
 export function rememberHomeGame(doc:Document|undefined,appid:number|undefined){
  if(doc&&appid)origins.set(doc,appid);
 }
+function runningRecord(id:number){
+ return Router.RunningApps?.find(app=>Number(app.appid)===id) ??
+   (Number(Router.MainRunningApp?.appid)===id?Router.MainRunningApp:undefined);
+}
+export function canResumeGame(id:number){
+ return !!runningRecord(id) ||
+   (window as any).appStore?.GetAppOverviewByAppID(id)?.local_per_client_data?.display_status===4;
+}
+export function activityGameId(doc:Document,explicit?:number){
+ if(explicit)return explicit;
+ const remembered=origins.get(doc);
+ if(remembered&&canResumeGame(remembered))return remembered;
+ const main=Number(Router.MainRunningApp?.appid);
+ if(main>0&&canResumeGame(main))return main;
+ const games=Router.RunningApps;
+ return games?.length===1?Number(games[0].appid)||undefined:undefined;
+}
 export function resumeRunningGame(doc:Document,requested?:number){
- const owner=Router.WindowStore?.SteamUIWindows.find(w=>w.BrowserWindow?.document===doc) as any;
+ const router=Router as any;
+ const windows=router.WindowStore;
+ const owner=windows?.GetWindowInstanceFromWindow?.(doc.defaultView) ??
+   windows?.SteamUIWindows?.find((w:any)=>w.BrowserWindow?.document===doc);
  const games=Router.RunningApps??[];
- const id=requested??origins.get(doc)??owner?.params?.appid??Router.MainRunningApp?.appid??(games.length===1?games[0].appid:undefined);
- const game=games.find(a=>Number(a.appid)===Number(id));
- if(!game){origins.delete(doc);return false;}
- const details=(window as any).appStore?.GetAppOverviewByAppID(Number(id));
- const gameid=launchGameId({...details,appid:Number(id),gameid:(game as any).gameid,app_type:details?.app_type??(game as any).app_type});
+ const id=Number(requested??origins.get(doc)??owner?.params?.appid??Router.MainRunningApp?.appid??(games.length===1?games[0].appid:undefined));
+ if(!Number.isSafeInteger(id)||id<=0||!canResumeGame(id)){origins.delete(doc);return false;}
+ const game=runningRecord(id) as any;
+ const details=(window as any).appStore?.GetAppOverviewByAppID(id);
+ const gameid=launchGameId({appid:id,app_type:details?.app_type??game?.app_type,
+   gameid:game?.gameid??details?.gameid,m_gameid:details?.m_gameid,GetGameID:details?.GetGameID?.bind(details)});
  const client=(window as any).SteamClient;
  if(!gameid||!client?.Apps?.RaiseWindowForGame)return false;
- if(owner?.IsGamepadUIOverlayWindow?.()&&Number(owner.params?.appid)===Number(id)){
-  owner.NavigateToRunningApp?.();
-  client.Overlay?.SetOverlayState?.(gameid,0);
- }
+ // Big Picture tracks the selected running app separately from Windows foreground focus.
+ router.SetRunningApp?.(id);
+ const overlays=new Set<any>(windows?.GetOverlayInstances?.(id)??[]);
+ if(owner?.IsGamepadUIOverlayWindow?.()&&Number(owner.params?.appid)===id)overlays.add(owner);
+ for(const overlay of overlays)overlay.NavigateToRunningApp?.();
+ client.Overlay?.SetOverlayState?.(gameid,0);
  client.Apps.RaiseWindowForGame(gameid);
  return true;
 }

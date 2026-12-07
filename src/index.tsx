@@ -2,7 +2,7 @@ import {profileCover} from './home/StoreCover';
 import {startGamingSession} from './gaming-session';
 import {packagePlatformAllowed} from './package-platform';
 import {setOverlayInitialization} from './center-diagnostics';
-import {rememberHomeGame} from './resume-running-game';
+import {activityGameId,rememberHomeGame} from './resume-running-game';
 import {SpeakerOverlay} from './SpeakerOverlay';
 import {useSpeakerPreference} from './speaker-preference';
 import {OVERLAY_COMPOSITION} from './overlay-compatibility';
@@ -11,6 +11,7 @@ import {initializeLanguage} from './i18n';
 import {T} from "./i18n";
 import {connectBackAudio} from './back-audio';
 import {startNavigationAudio,playSound,readSoundRevision} from './native-navigation-audio';
+import {stopInstallNotices} from './home/install-notices';
 import {startUpdateChecks} from './software-updates';
 import {connectWelcome} from './home/welcome-services';
 import {connectDesktopCenterFallback,supportsDesktopCenter} from './desktop-center-fallback';
@@ -24,12 +25,16 @@ import {startSoundtracks} from './themedeck-adapter';
 import {GameMusicRoute,GAME_MUSIC_ROUTE,openGameMusic} from './GameMusicSettings';
 import {startHomeModule,HomePreferences} from './home/module';
 import {connectHomeFocus} from './home-focus';
+import {windowForDocument,recordCompat} from './runtime-compat';
 import {bindWhenReady} from './startup-ready';
 import {connectProfileReturn,clearProfileReturn} from './profile-return';
 import {createPlayerSearch} from './player-search';
 import {fetchNoCors,callable,addEventListener as onDeckyEvent,removeEventListener as offDeckyEvent} from '@decky/api';
 import {createFriendManagement} from './friend-management';
-import {startBundledSteamcord} from './steamcord-adapter';
+import {openDeckyPlugin} from './system-adapters';
+import {decky as loadedDecky} from './decky-adapter';
+import {startLaunchCurtain,startBundledSteamcord} from './steamcord-adapter';
+import {accountPickerCSS} from './account-picker-style';
 import {watchCallMembers} from './discord-party';
 import {showHubPopup} from './playhub-notifications';
 import {createNotificationStore} from './notification-store';
@@ -37,6 +42,7 @@ import {ControlCenter,type CenterActions} from './ControlCenter';
 import {createControlCenter} from './control-center-entry';
 import {type HubTab} from './Panel';
 import {startBundledNotifications} from './bundled-steam-notices';
+import {startTrophySync} from './trophy-sync';
 import { definePlugin, routerHook } from '@decky/api';
 
 import { DialogButton, SliderField, Focusable, Navigation, Router, TextField, ScrollPanel, classMap, replacePatch, callOriginal } from '@decky/ui';
@@ -124,9 +130,12 @@ export default definePlugin(()=>{
   }
 
 
+  recordCompat('initializing');
+  const stopTrophies=startTrophySync(window);
   const stopGaming=startGamingSession();
   const stopNotices=startBundledNotifications();
   const stopCompanion=startBundledSteamcord();
+  const stopCurtain=startLaunchCurtain();
   const stopAudio=startNavigationAudio();const stopUpdates=startUpdateChecks();
   const stopHome=startHomeModule();
   const stopSoundtracks=startSoundtracks();
@@ -161,7 +170,7 @@ export default definePlugin(()=>{
   // mounted window component, not a timer or a controller-global listener.
   const attachMain=()=>{
     const instance=Router?.WindowStore?.GamepadUIMainWindowInstance;
-    if(!instance||instance===mainOwner)return;
+    if(!instance||(instance===mainOwner&&center.connected))return;
     profileReturn.dispose();center.dispose();mainOwner=instance;
     center=createControlCenter(instance,replacePatch,callOriginal,()=>registered&&settings.enabled&&settings.controlCenter,controlCenterHeaders(classMap));
     profileReturn=connectProfileReturn(instance,()=>{center.show();},()=>center.getSnapshot(),()=>{try{return baseBridge.friendManagement?.account();}catch{return undefined;}});
@@ -191,10 +200,10 @@ export default definePlugin(()=>{
 
   const notifications=createNotificationStore(bridge,()=>settings);
   let voiceNoticeSequence=0;
-  const stopVoiceNotices=watchCallMembers((name,joined)=>{
+  const stopVoiceNotices=watchCallMembers((name,joined,avatar)=>{
    if(!settings.enabled||!settings.party||!settings.voiceAlerts||settings.quietPreviews)return;
    const time=Date.now(),detail=joined?'Joined the call':'Left the call';
-   void showHubPopup({id:'voice-member:'+time+':'+(++voiceNoticeSequence),kind:detail,title:name,detail,source:'Steamcord',time},settings.notificationPreview).catch(()=>false);
+   void showHubPopup({id:'voice-member:'+time+':'+(++voiceNoticeSequence),kind:detail,title:name,detail,avatar,source:'Steamcord',time},settings.notificationPreview).catch(()=>false);
   });
   const back=()=>Navigation.NavigateBack?.();
 
@@ -207,7 +216,7 @@ export default definePlugin(()=>{
   const goHome=(instance:any,navigate:()=>void)=>{rememberHomeGame(instance?.BrowserWindow?.document,Number(instance?.params?.appid??center.currentAppId??Router.MainRunningApp?.appid));const helper=homeFocus.get(instance?.BrowserWindow?.document);if(helper)helper.navigate(navigate);else navigate();};
   const actions:CenterActions={
     exitGame:async()=>{
-      const id=Number(center.currentAppId);
+      const id=Number(activityGameId(document,center.currentAppId));
       await exitGameAndConfirm(Router,(window as any).SteamClient,id,appid=>(window as any).appStore?.GetAppOverviewByAppID(appid));
       center.close(false);
       showExitedGame(Router.WindowStore?.GamepadUIMainWindowInstance,id);
@@ -259,7 +268,7 @@ export default definePlugin(()=>{
     };
     const navigate=(path:string)=>instance.Navigate(path);
     const exitGame=async()=>{
-      const id=Number(store.currentAppId);
+      const id=Number(activityGameId(instance.BrowserWindow.document,store.currentAppId));
       await exitGameAndConfirm(Router,(window as any).SteamClient,id,appid=>(window as any).appStore?.GetAppOverviewByAppID(appid));
       store.close(false);
       showExitedGame(Router.WindowStore?.GamepadUIMainWindowInstance,id);
@@ -342,20 +351,20 @@ export default definePlugin(()=>{
     },[context]);
     useLayoutEffect(()=>{const doc=marker.current?.ownerDocument;if(doc)return connectBackAudio(doc,()=>settings.enabled,playSound,readSoundRevision);},[]);
     useLayoutEffect(()=>{const doc=marker.current?.ownerDocument;if(doc)return connectFocusGloss(doc,()=>settings.enabled&&settings.motion);},[s.motion,s.enabled]);
-    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return Router.WindowStore?.SteamUIWindows.find(w=>w.BrowserWindow?.document===doc) as OverlayWindow|undefined;},instance=>{
-      if(instance&&instance===Router.WindowStore?.GamepadUIMainWindowInstance){attachMain();setContext('main');return;}
+    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return windowForDocument(Router?.WindowStore,doc) as OverlayWindow|undefined;},instance=>{
+      if(instance&&instance===Router.WindowStore?.GamepadUIMainWindowInstance){if(!instance.MenuStore?.OpenSideMenu||!((instance as any).MenuStore?.CloseSideMenus))return false;attachMain();recordCompat('main-ready');setContext('main');return;}
       // WindowStore may publish the instance before its overlay identity is initialized.
       if(instance.IsAnyVRWindow?.())return;
       if(!instance.IsGamepadUIOverlayWindow?.())return false;
-      const ctx=createOverlayContext(instance);setOverlayInitialization('ready');overlayContexts.set(instance,ctx);setContext(ctx);
+      const ctx=createOverlayContext(instance);setOverlayInitialization('ready');recordCompat('overlay-ready');overlayContexts.set(instance,ctx);setContext(ctx);
       return()=>{overlayContexts.delete(instance);ctx.dispose();};
-    },error=>{setOverlayInitialization('initialization-failed');console.error('[Game Hub] Control Center initialization failed; native Steam remains available.',error);}),[]);
-    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return Router.WindowStore?.SteamUIWindows.find(w=>w.BrowserWindow?.document===doc);},instance=>{const doc=instance.BrowserWindow.document;const helper=connectHomeFocus(instance as any,()=>settings.enabled&&settings.controlCenter,()=>settings.motion);homeFocus.set(doc,helper);return()=>{homeFocus.delete(doc);helper.dispose();};}),[]);
+    },error=>{recordCompat('window-bind-failed');setOverlayInitialization('initialization-failed');console.error('[Game Hub] Control Center initialization failed; native Steam remains available.',error);}),[]);
+    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return windowForDocument(Router?.WindowStore,doc);},instance=>{const doc=instance.BrowserWindow.document;const helper=connectHomeFocus(instance as any,()=>settings.enabled&&settings.controlCenter,()=>settings.motion);homeFocus.set(doc,helper);return()=>{homeFocus.delete(doc);helper.dispose();};}),[]);
     useLayoutEffect(()=>{const doc=marker.current?.ownerDocument;if(doc)homeFocus.get(doc)?.refresh();},[s]);
-    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return Router.WindowStore?.SteamUIWindows.find(w=>w.BrowserWindow?.document===doc);},instance=>{
+    useLayoutEffect(()=>bindWhenReady(()=>{const doc=marker.current?.ownerDocument;return windowForDocument(Router?.WindowStore,doc);},instance=>{
       const main=instance===Router.WindowStore?.GamepadUIMainWindowInstance,web=instance as unknown as WebWindow;
-      if(web.IsAnyVRWindow())return;
-      if(!main&&!web.IsGamepadUIOverlayWindow())return false;
+      if(web.IsAnyVRWindow?.())return;
+      if(!main&&!web.IsGamepadUIOverlayWindow?.())return false;
       const owner='profile-window-'+(++webOwnerSerial);
       const adapter=connectFullscreenWeb(instance as unknown as WebWindow,()=>settings.enabled&&settings.fullscreenWeb,replacePatch,callOriginal,classMap,()=>settings.enabled&&settings.profileAppearance,id=>{
         if(!settings.enabled||!settings.messages||!bridge.messages)return;
@@ -375,14 +384,14 @@ export default definePlugin(()=>{
       storeAdapters.add(store);
       return()=>{store.dispose();storeAdapters.delete(store);adapter.dispose();webAdapters.delete(adapter);};
     }),[]);
-    return <><span ref={marker} hidden/>{s.enabled&&showSpeakers&&context&&((windows&&context==='main')||(!windows&&context!=='main'))&&<SpeakerOverlay windows={windows} composition={context==='main'?undefined:context.composition}/>}{context&&<ControlCenter {...(context==='main'?{store:center,controls,bridge,actions,beforeProfile:profileReturn.begin}:context)} settings={s} notifications={notifications} saveSettings={setSettings}/>}</>;
+    return <><span ref={marker} hidden/>{s.enabled&&<style>{accountPickerCSS(s.motion)}</style>}{s.enabled&&showSpeakers&&context&&((windows&&context==='main')||(!windows&&context!=='main'))&&<SpeakerOverlay windows={windows} composition={context==='main'?undefined:context.composition}/>}{context&&<ControlCenter {...(context==='main'?{store:center,controls,bridge,actions,beforeProfile:profileReturn.begin}:context)} settings={s} notifications={notifications} saveSettings={setSettings}/>}</>;
   }
-  try{routerHook.addGlobalComponent('GameBaseControlCenter',GlobalCenter);globalRegistered=true;}catch{/* Without a mounted component the hook always uses native Steam. */}
+  try{routerHook.addGlobalComponent('GameBaseControlCenter',GlobalCenter);globalRegistered=true;}catch{recordCompat('route-registration-failed');/* Without a mounted component the hook always uses native Steam. */}
 
 
   function QuickAccess(){
     const owner=useRef<HTMLDivElement>(null);
-    const owningCenter=()=>{const instance=Router.WindowStore?.SteamUIWindows.find(w=>w.BrowserWindow?.document===owner.current?.ownerDocument) as OverlayWindow|undefined;return instance===Router.WindowStore?.GamepadUIMainWindowInstance?center:instance?overlayContexts.get(instance)?.store:undefined;};
+    const owningCenter=()=>{const instance=windowForDocument(Router?.WindowStore,owner.current?.ownerDocument) as OverlayWindow|undefined;return instance===Router.WindowStore?.GamepadUIMainWindowInstance?center:instance?overlayContexts.get(instance)?.store:undefined;};
 
     const s=useSyncExternalStore(subscribe,getSnapshot,getSnapshot);
 
@@ -397,7 +406,7 @@ export default definePlugin(()=>{
 
       {s.enabled&&s.controlCenter&&globalRegistered&&<Button className="gbs-button" onClick={()=>{setNavigationError(false);if(!owningCenter()?.show())setNavigationError(true);}}>Open Control Center</Button>}
       <Button className="gbs-button" aria-pressed={s.controlCenter} onClick={()=>setSettings({...s,controlCenter:!s.controlCenter})}>Control Center replacement: {s.controlCenter?<T text="On"/>:<T text="Off"/>}</Button>
-      <details><summary><T text="Integrations"/></summary><Button className="gbs-button" onClick={()=>openGameMusic()}>ThemeDeck Game Soundtracks</Button><Button className="gbs-button" onClick={()=>{Navigation.CloseSideMenus?.();Navigation.Navigate('/game-hub/trailers');}}>TrailerHero</Button></details><details><summary><T text="Media"/></summary><Button className="gbs-button" onClick={()=>{Navigation.CloseSideMenus?.();openMediaManager();}}><T text="Manage Apps"/></Button></details><details><summary>Store Appearance</summary>
+      <details><summary><T text="Integrations"/></summary>{/Win/i.test(navigator.platform)&&<Button className="gbs-button" disabled={!loadedDecky()?.plugins.some(p=>p.name==="Launch Curtain")} onClick={()=>openDeckyPlugin("Launch Curtain",()=>Navigation.OpenQuickAccessMenu(999))}>Launch Curtain</Button>}<Button className="gbs-button" onClick={()=>openGameMusic()}>ThemeDeck Game Soundtracks</Button><Button className="gbs-button" onClick={()=>{Navigation.CloseSideMenus?.();Navigation.Navigate('/game-hub/trailers');}}>TrailerHero</Button></details><details><summary><T text="Media"/></summary><Button className="gbs-button" onClick={()=>{Navigation.CloseSideMenus?.();openMediaManager();}}><T text="Manage Apps"/></Button></details><details><summary>Store Appearance</summary>
       {([['storeAppearance','PS5-Style Steam Store'],['storeBackgrounds','Navy Background Gradients'],['storeGloss','Animated Store Gloss'],['storeReducedMotion','Reduced Store Motion'],['storeSubtle','Subtle Store Colors']] as const).map(([key,label])=><Button key={key} className="gbs-button" aria-pressed={s[key]} onClick={()=>setSettings({...s,[key]:!s[key]})}>{label}: {s[key]?<T text="On"/>:<T text="Off"/>}</Button>)}
       <p>Store music follows ThemeDeck's own settings. Steam controls trailer playback. Global reduced motion also applies.</p>
       <p role="status">{storeState.reason}</p>
@@ -423,11 +432,11 @@ export default definePlugin(()=>{
 
       <Button className="gbs-button" onClick={()=>setSettings({...defaults})}>Reset preferences</Button>
 
-      <p className="gbs-note">{s.enabled?'Messages connect to Steam. Voice uses Steamâ€™s controls.':'Game Base is disabled.'} If nothing opens, use Steamâ€™s own social menu. {saveFailed?'Preferences are session-only.':''}</p></div></div>;
+      <p className="gbs-note">{s.enabled?'Messages connect to Steam. Voice uses Steam’s controls.':'Game Base is disabled.'} If nothing opens, use Steam’s own social menu. {saveFailed?'Preferences are session-only.':''}</p></div></div>;
 
   }
 
-  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopCompanion();stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
+  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopInstallNotices();stopTrophies();stopCompanion();stopCurtain();stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
 
 });
 

@@ -21,6 +21,9 @@ for wallpaper in wallpapers:
  asset=root/'dist/assets/welcome'/wallpaper.name
  if asset.read_bytes()!=wallpaper.read_bytes():raise ValueError('Stale Welcome wallpaper')
  runtime.append(asset);source.append(asset)
+# A staged checkout can omit nested ZIPs even when all source files are present.
+with zipfile.ZipFile(root/'third_party/steamcord/Steamcord.zip') as companion:
+ if companion.testzip() is not None:raise ValueError('Invalid Steamcord companion archive')
 for folder in ['py_modules','licenses','third_party','store-theme']:
  files=[p for p in (root/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts]
  runtime+=files;source+=files
@@ -39,6 +42,7 @@ for label,files in [(label,runtime) for label in DISTRIBUTIONS]+[('source',sourc
     z.write(root/f'third_party/playhub-notifications/assets/sounds/playstation/{cue}.wav',f'game-base-social/dist/assets/notifications/{cue}.wav')
   for p in sorted(set(files)):
    if label in DISTRIBUTIONS and target=='linux-x86_64' and p.parent.name=='helpers' and p.parent.parent.name=='playhub-notifications':continue
+   if label in DISTRIBUTIONS and target=='linux-x86_64' and p.parent.name=='launch-curtain':continue
    if p.is_symlink():raise ValueError('Symlinks not distributed')
    data=p.read_bytes()
    if label!='source' and p==root/'dist/index.js':

@@ -17,9 +17,9 @@ export function connectFocusGloss(doc:Document,enabled:()=>boolean,scopeOverride
   if(performance.now()<until)frame=win.requestAnimationFrame(paint);
  };
  const schedule=(animate=false)=>{if(animate)until=performance.now()+400;if(!frame)frame=win.requestAnimationFrame(paint);};
- const mark=(value:EventTarget|null)=>{const next=(value as HTMLElement|null)?.closest?.<HTMLElement>(targets)??null;const owned=next?.closest(scopes)?next:null;if(active===owned){schedule();return;}active=owned;overlay.classList.remove('gh-reflect-active');if(active){void overlay.offsetWidth;overlay.classList.add('gh-reflect-active');}schedule(true);};
+ const mark=(value:EventTarget|null)=>{const next=(value as HTMLElement|null)?.closest?.<HTMLElement>(targets)??null;const owned=next?.closest(scopes)&&!next.closest('.ghl-grid')?next:null;if(active===owned){if(active)schedule();return;}active=owned;overlay.classList.remove('gh-reflect-active');if(active){void overlay.offsetWidth;overlay.classList.add('gh-reflect-active');}schedule(true);};
  const focus=(e:Event)=>mark(e.target),leave=(e:Event)=>{const related=(e as FocusEvent).relatedTarget;mark(related);};
- const scroll=()=>schedule(true),hidden=()=>{if(doc.hidden){active=null;until=0;win.cancelAnimationFrame(frame);frame=0;overlay.style.opacity='0';overlay.classList.remove('gh-reflect-active');}else mark(doc.activeElement);};
+ const scroll=()=>{if(active)schedule(true);},hidden=()=>{if(doc.hidden){active=null;until=0;win.cancelAnimationFrame(frame);frame=0;overlay.style.opacity='0';overlay.classList.remove('gh-reflect-active');}else mark(doc.activeElement);};
  const observer=new win.MutationObserver(records=>{for(const r of records){const el=r.target as HTMLElement;if(r.type==='attributes'&&el.matches?.('.ghd-focused,.gbs-focus,.gpfocus')&&el.closest(scopes)&&!String(r.oldValue).split(' ').some(c=>['ghd-focused','gbs-focus','gpfocus'].includes(c))){mark(el);return;}if(active&&(el===active||el.contains?.(active)||!active.isConnected))schedule();}});
  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class','hidden','inert','data-motion']});
  for(const type of ['focusin','vgp_onfocus','mouseover'])doc.addEventListener(type,focus,true);

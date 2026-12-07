@@ -552,13 +552,17 @@ elseif ($theme -eq "playstation") {
     $left=New-RoundedBorder 9 (Brush ([System.Windows.Media.Color]::FromArgb(255,28,30,36)) 1);$left.Width=52;$left.Height=52;$left.HorizontalAlignment='Center';$left.VerticalAlignment='Center';$left.Opacity=0;$leftT=Add-Transform $left;[System.Windows.Controls.Grid]::SetColumn($left,0);$grid.Children.Add($left)|Out-Null
     $art=New-PayloadImageMulti @($image,$imageRemote) 52 52 9
     if($art){$left.Child=$art}elseif($kind -eq 'achievement'){$left.Child=Icon-Trophy (Brush $White .98) 44}else{$left.Child=New-FluentGlyph $kind (Brush $White .98) 25}
-    $detail=if($kind -eq 'achievement'){'Trophy earned!'}elseif($kind -eq 'download' -and $subtitle){$subtitle}elseif($body){$body}else{$subtitle}
+    $detail=if($kind -eq 'achievement' -and $Payload.grade){([string]$Payload.grade)+' · Trophy earned!'}elseif($kind -eq 'achievement'){'Trophy earned!'}elseif($kind -eq 'download' -and $subtitle){$subtitle}elseif($body){$body}else{$subtitle}
     $copy=Create-TextStack $title $detail 390 17 13;$copy.Stack.Margin=[System.Windows.Thickness]::new(14,0,10,0);$copy.Stack.Opacity=0;$copyT=Add-Transform $copy.Stack;[System.Windows.Controls.Grid]::SetColumn($copy.Stack,1);$grid.Children.Add($copy.Stack)|Out-Null
     $badgeHost=[System.Windows.Controls.Grid]::new();$badgeHost.Width=54;$badgeHost.Height=54;$badgeHost.HorizontalAlignment='Center';$badgeHost.VerticalAlignment='Center';[System.Windows.Controls.Grid]::SetColumn($badgeHost,2);$grid.Children.Add($badgeHost)|Out-Null
     $ring=[System.Windows.Controls.Border]::new();$ring.Width=42;$ring.Height=42;$ring.CornerRadius=[System.Windows.CornerRadius]::new(21);$ring.BorderThickness=[System.Windows.Thickness]::new(2);$ring.BorderBrush=Brush $White .80;$ring.HorizontalAlignment='Center';$ring.VerticalAlignment='Center';$ring.Opacity=0;$ringT=Add-Transform $ring;$badgeHost.Children.Add($ring)|Out-Null
     $badge=New-RoundedBorder 21 (Brush $White .98);$badge.Width=42;$badge.Height=42;$badge.HorizontalAlignment='Center';$badge.VerticalAlignment='Center';$badge.Opacity=0;$badgeT=Add-Transform $badge;$badgeHost.Children.Add($badge)|Out-Null
     $psLogo=New-BrandImage 'playstation-black.png' 29 24
     if($psLogo){$psLogo.HorizontalAlignment='Center';$psLogo.VerticalAlignment='Center';$badge.Child=$psLogo}else{$badge.Child=New-Text 'PS' 11 (Brush $Black 1) 'Bold'}
+    if($kind -eq 'achievement' -and $Payload.grade){
+        $metal=@{Bronze='#BF926F';Silver='#BAC9D7';Gold='#EAC464';Platinum='#A6ECFF'}[[string]$Payload.grade]
+        if($metal){$badge.Child=Icon-Trophy ([System.Windows.Media.BrushConverter]::new().ConvertFromString($metal)) 28}
+    }
     $enterMs=1000;$exitMs=500
     $enterAction={Begin-Opacity $card 0 1 190 'quad-out' 0;Begin-TX $ct.Translate 18 0 380 'quint-out' 0;Begin-Opacity $left 0 1 170 'quad-out' 90;Begin-SXFrames $leftT.Scale @((KF .80 70),(KF 1.06 330 'back-out'),(KF 1 500 'quad-out'));Begin-SYFrames $leftT.Scale @((KF .80 70),(KF 1.06 330 'back-out'),(KF 1 500 'quad-out'));Begin-Opacity $copy.Stack 0 1 220 'quad-out' 240;Begin-TX $copyT.Translate 12 0 350 'quint-out' 220;Begin-Opacity $badge 0 1 170 'quad-out' 420;Begin-SXFrames $badgeT.Scale @((KF .70 390),(KF 1.08 610 'back-out'),(KF 1 760 'quad-out'));Begin-SYFrames $badgeT.Scale @((KF .70 390),(KF 1.08 610 'back-out'),(KF 1 760 'quad-out'));Begin-OpacityFrames $ring @((KF 0 0),(KF .78 560 'quad-out'),(KF 0 990 'quad-out'));Begin-SXFrames $ringT.Scale @((KF .92 540),(KF 1.90 1000 'quint-out'));Begin-SYFrames $ringT.Scale @((KF .92 540),(KF 1.90 1000 'quint-out'))}
     $exitAction={Begin-OpacityTo $copy.Stack 0 140 'cubic-in' 0;Begin-OpacityTo $badge 0 140 'cubic-in' 30;Begin-SXTo $leftT.Scale .90 210 'cubic-in' 60;Begin-SYTo $leftT.Scale .90 210 'cubic-in' 60;Begin-TXTo $ct.Translate 14 300 'cubic-in' 0;Begin-OpacityToClose $card 0 280 'cubic-in' 40}
@@ -733,6 +737,9 @@ $window.Show()
 $window.Topmost=$true
 Apply-GlobalEnterMotion
 & $enterAction
+if($theme -eq 'playstation' -and $Payload.grade -eq 'Platinum'){
+    Begin-OpacityFrames $ring @((KF 0 0),(KF 1 540 'quad-out'),(KF .2 800 'quad-out'),(KF .9 1020 'quad-out'),(KF 0 1400 'quad-out'))
+}
 
 # Xbox-style title swap is scheduled independently so the UI thread is never blocked.
 if ($swapAction -ne $null -and $duration -gt 2700) {

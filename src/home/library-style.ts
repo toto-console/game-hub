@@ -1,4 +1,20 @@
 export const libraryCSS=`
+.gh-library-stage{position:absolute;inset:0;z-index:2;transform:translateY(0);transition:transform 480ms cubic-bezier(.18,.78,.2,1)}
+.gh-library-stage[data-preview=true]{transform:translateY(10.2vh);clip-path:inset(18vh 0 0);cursor:pointer}
+@media(prefers-reduced-motion:no-preference){
+ .gh-home-module[data-motion=true] .gh-library-stage{transition:transform 540ms cubic-bezier(.2,.78,.22,1),opacity 430ms cubic-bezier(.32,0,.18,1)}
+ @starting-style{
+  .gh-home-module[data-motion=true] .gh-library-stage[data-preview=true]{transform:translateY(19.2vh);opacity:0}
+ }
+}
+.gh-library-stage[data-preview=true] .ghl-root{background:transparent}
+.ghl-cell>.ghl-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ghl-grid .ghd-tile .ghd-tile-art{background:transparent}
+.gh-library-stage[data-preview=true] .ghl-header,.gh-library-stage[data-preview=true] .ghl-tabs,.gh-library-stage[data-preview=true] .ghl-sort{visibility:hidden}
+
+
+
+@media(prefers-reduced-motion:reduce){.gh-library-stage,.gh-library-stage .ghl-grid,.gh-library-stage .ghl-count{transition:none}}
 .ghd-tab-library {background:#07080a}
 .ghl-root {position:absolute;inset:0;background:radial-gradient(ellipse at 85% 38%,#15171d55,transparent 42%),#07080a;color:#eee;overflow:hidden}
 .ghl-header {position:absolute;left:2.6vw;top:4.4vh;display:flex;align-items:center;gap:2.3vw;height:7.4vh}

@@ -12,6 +12,14 @@ def sanitize(report):
     result['inGameIntegration'] = report.get('inGameIntegration') if report.get('inGameIntegration') in ('available','unavailable','unknown') else 'unknown'
     for field in ('controllerModel','steamInputConfiguration','launchMethod','displayMode','steamVersion','deckyVersion','playHubVersion'):
         result[field]='unknown'
+    for field,pattern in [('steamVersion',r'[0-9]{7,12}'),('deckyVersion',r'v?[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:-(?:pre|rc|beta)[.-]?[0-9]{1,4})?')]:
+        value=report.get(field)
+        if isinstance(value,str) and re.fullmatch(pattern,value):result[field]=value
+    modes=('esm-available','webpack-available')
+    result['discovery']=report.get('discovery') if report.get('discovery') in modes else 'unknown'
+    events=('initializing','main-ready','overlay-ready','route-native','route-gamehub','game-start','game-stop','settings-unavailable','menu-native','menu-fallback','home-recovered','post-game-return','window-bind-failed','center-hook-failed','route-registration-failed')
+    rows=report.get('events')
+    result['events']=[{'event':e['event'],'at':e['at']} for e in rows[-48:] if isinstance(e,dict) and e.get('event') in events and type(e.get('at')) is int and 0<=e['at']<10**13] if isinstance(rows,list) else []
     result['deckyUI']=report.get('deckyUI') if report.get('deckyUI') in ('present','unknown') else 'unknown'
     result['playHubPlugin']=report.get('playHubPlugin') if report.get('playHubPlugin') in ('loaded','not-observed','unknown') else 'unknown'
     result['contexts']=[]
@@ -50,6 +58,12 @@ def export_report(report, plugin_dir, settings_dir=None):
     if settings_dir is not None: result['savedHomePreferences']=home_preferences(settings_dir)
     root=Path(plugin_dir)
     result['gameHubVersion']=metadata_version(root/'package.json')
+    machine=platform.machine().lower()
+    result['architecture']=machine if machine in ('amd64','x86_64','arm64','aarch64','x86','i386','i686') else 'unknown'
+    try:
+        channel=json.loads((root/'platform-target.json').read_text(encoding='utf-8')).get('steamChannel')
+        result['packageChannel']=channel if channel in ('beta','stable') else 'unknown'
+    except (OSError,ValueError):result['packageChannel']='unknown'
     result['platform']=platform.system() if platform.system() in ('Windows','Linux','Darwin') else 'unknown'
     result['osVersion']=platform.version() if re.fullmatch(r'[0-9.]{1,40}',platform.version()) else 'unknown'
     result['playHubPluginVersion']=metadata_version(root.parent/'gaming-mode'/'package.json')

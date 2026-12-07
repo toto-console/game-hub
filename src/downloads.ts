@@ -1,9 +1,9 @@
 export type TransferSection='active'|'queue'|'scheduled'|'uploads'|'completed';
-export type Transfer={id:string;appid:number;title:string;section:TransferSection;status:string;bytes?:number;total?:number;percent?:number;speed?:number;eta?:number;scheduled?:number;finished?:number;error?:string;action?:'pause'|'resume';actionLabel?:string};
+export type Transfer={id:string;appid:number;title:string;section:TransferSection;status:string;queuePosition?:number;bytes?:number;total?:number;percent?:number;speed?:number;eta?:number;scheduled?:number;finished?:number;error?:string;action?:'pause'|'resume';actionLabel?:string};
 type Progress={bytes_in_progress?:number;bytes_total?:number};
 type Item={appid:number;active?:boolean;paused?:boolean;completed?:boolean;queue_index?:number;deferred_time?:number;completed_time?:number;overall_percent_complete?:number;update_error?:string;update_type_info?:Array<{progress?:Progress[]}>};
 type Overview={update_appid?:number;paused?:boolean;update_is_upload?:boolean;update_state?:string;overall_percent_complete?:number;overall_estimated_time_remaining_sec?:number;update_network_bytes_per_second?:number;progress?:Progress[]};
-export type DownloadHost={downloadsStore?:{m_DownloadItems?:Map<string,Item[]>;LocalDownloadOverview?:Overview;RecentlyCompleted?:Item[];RegisterForDownloadItemsUpdate?:(cb:()=>void)=>{Unregister():void}};appStore?:{GetAppOverviewByAppID:(id:number)=>{display_name?:string;local_per_client_data?:{installed?:boolean}}|undefined};SteamClient?:{Downloads?:{PauseAppUpdate?:(id:number,client:string)=>unknown;ResumeAppUpdate?:(id:number,client:string)=>unknown}}};
+export type DownloadHost={downloadsStore?:{m_DownloadItems?:Map<string,Item[]>;LocalDownloadOverview?:Overview;RecentlyCompleted?:Item[];RegisterForDownloadItemsUpdate?:(cb:()=>void)=>{Unregister():void}};appStore?:{GetAppOverviewByAppID:(id:number)=>{display_name?:string;local_per_client_data?:{installed?:boolean}}|undefined};SteamClient?:{Downloads?:{PauseAppUpdate?:(id:number,client:string)=>unknown;RemoveFromDownloadList?:(id:number,client:string)=>unknown;ResumeAppUpdate?:(id:number,client:string)=>unknown}}};
 export type DownloadSnapshot={ready:boolean;overviewReady:boolean;rows:Transfer[]};
 const valid=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 const positive=(n:unknown):n is number=>valid(n)&&n>0;
@@ -26,14 +26,15 @@ export function readDownloads(host:DownloadHost):DownloadSnapshot{
    const state=current?o?.update_state:undefined;
    const status=item.update_error?'Needs attention':done?'Completed':paused?'Paused':upload?'Uploading':active?({Downloading:'Downloading',Installing:'Installing',Verifying:'Verifying',Updating:'Updating',Staging:'Installing',Committing:'Installing',Preallocating:'Preparing',Starting:'Starting',Stopping:'Stopping'}[state??'']||'Updating'):scheduled?'Scheduled':'Queued';
    // Steam's installed download model uses progress[2] for network bytes.
-   const progress=item.update_type_info?.map(t=>t.progress?.[2]).filter((p):p is Progress=>!!p)??[];
+   const itemProgress=item.update_type_info?.map(t=>t.progress?.[2]).filter((p):p is Progress=>!!p)??[];
+   const progress=current&&positive(o?.progress?.[2]?.bytes_total)?[o!.progress![2]]:itemProgress;
    const total=progress.length?progress.reduce((n,p)=>n+(valid(p.bytes_total)?p.bytes_total:0),0):current?o?.progress?.[2]?.bytes_total:undefined;
    const bytes=progress.length?progress.reduce((n,p)=>n+(valid(p.bytes_in_progress)?p.bytes_in_progress:0),0):current?o?.progress?.[2]?.bytes_in_progress:undefined;
    const raw=current?o?.overall_percent_complete:item.overall_percent_complete;
    const percent=done?100:valid(raw)?Math.min(100,raw):undefined;
    const api=host.SteamClient?.Downloads;
    const action=!done&&!upload?(active&&typeof api?.PauseAppUpdate==='function'?'pause':!active&&typeof api?.ResumeAppUpdate==='function'?'resume':undefined):undefined;
-   rows.push({id,appid:item.appid,title:app?.display_name||`Steam app ${item.appid}`,section,status,total:positive(total)?total:undefined,bytes:valid(bytes)?bytes:undefined,percent,speed:current&&positive(o?.update_network_bytes_per_second)?o.update_network_bytes_per_second:undefined,eta:current&&valid(o?.overall_estimated_time_remaining_sec)?o.overall_estimated_time_remaining_sec:undefined,scheduled:scheduled?item.deferred_time:undefined,finished:done&&positive(item.completed_time)?item.completed_time:undefined,error:item.update_error||undefined,action,actionLabel:action==='pause'?'Pause':action?item.update_error?'Retry':paused?'Resume':'Start now':undefined});
+   rows.push({id,appid:item.appid,title:app?.display_name||`Steam app ${item.appid}`,section,status,queuePosition:!done&&valid(item.queue_index)?item.queue_index+1:undefined,total:positive(total)?total:undefined,bytes:valid(bytes)?bytes:undefined,percent,speed:current&&positive(o?.update_network_bytes_per_second)?o.update_network_bytes_per_second:undefined,eta:current&&valid(o?.overall_estimated_time_remaining_sec)?o.overall_estimated_time_remaining_sec:undefined,scheduled:scheduled?item.deferred_time:undefined,finished:done&&positive(item.completed_time)?item.completed_time:undefined,error:item.update_error||undefined,action,actionLabel:action==='pause'?'Pause':action?item.update_error?'Retry':paused?'Resume':'Start now':undefined});
   };
   [...items].sort((a,b)=>(a.queue_index??-1)-(b.queue_index??-1)).forEach(i=>add(i));
   if(positive(o?.update_appid)&&!items.some(i=>i.appid===o.update_appid))add({appid:o.update_appid,active:true});
@@ -43,8 +44,12 @@ export function readDownloads(host:DownloadHost):DownloadSnapshot{
   return {ready:true,overviewReady:!!o,rows};
  }catch{return {ready:false,overviewReady:false,rows:[]};}
 }
-export async function runDownloadAction(host:DownloadHost,id:string,action:'pause'|'resume'){
+export async function runDownloadAction(host:DownloadHost,id:string,action:'pause'|'resume'|'remove'){
  const row=readDownloads(host).rows.find(r=>r.id===id);
+ if(action==='remove'){
+  if(!row||row.section==='completed'||row.section==='uploads'||!host.SteamClient?.Downloads?.RemoveFromDownloadList)throw Error('Steam cannot remove this transfer.');
+  await host.SteamClient.Downloads.RemoveFromDownloadList(row.appid,'0');return;
+ }
  if(!row||row.action!==action)throw Error('This transfer changed. Please select its current action.');
  const api=host.SteamClient?.Downloads;
  if(action==='pause'&&api?.PauseAppUpdate)await api.PauseAppUpdate(row.appid,'0');

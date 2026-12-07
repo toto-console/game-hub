@@ -27,7 +27,10 @@ export function readLibrary(host:LibraryHost){
  const allowed=new Set(entries.map(a=>a.appid));
  const members=(c:any)=>list(c?.visibleApps).filter(a=>allowed.has(a.appid));
  const favorites=members(collection('favorite'));
- const collections=list(store?.userCollections).filter((c:any)=>!['favorite','hidden','uncategorized'].includes(c.id)&&!String(c.id).startsWith('type-')).map((c:any)=>({id:String(c.id),name:String(c.displayName??c.id),apps:members(c)}));
+ // Stable can expose this computed getter before its backing map is ready.
+ let userCollections;
+ try{if(store&&(!('collectionsFromStorage' in store)||store.collectionsFromStorage))userCollections=store.userCollections;}catch{/* Read again on the next library snapshot. */}
+ const collections=list(userCollections).filter((c:any)=>!['favorite','hidden','uncategorized'].includes(c.id)&&!String(c.id).startsWith('type-')).map((c:any)=>({id:String(c.id),name:String(c.displayName??c.id),apps:members(c)}));
  return {ready:!!apps&&!!store,entries,favorites,collections};
 }
 /** Steam preserves the raw last-play timestamp for shortcuts even when a metadata

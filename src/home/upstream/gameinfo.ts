@@ -1,10 +1,11 @@
+import {readGameAchievements} from '../../achievements';
 import { callable } from "@decky/api";
 import { useEffect, useState } from "react";
 
 import { currentSettings } from "./settings";
 import { APP_TYPE_SHORTCUT, App } from "./steam";
 
-declare const SteamClient: any;
+
 
 /** HowLongToBeat times, in seconds (0 when HowLongToBeat has no data for that category). */
 export interface HltbTimes {
@@ -30,10 +31,6 @@ const fetchHltb = callable<[appid: number, name: string], HltbTimes | null>("hlt
 
 /** One lookup per game per session; the backend also keeps a week-long cache on disk. */
 const hltbCache = new Map<number, Promise<HltbTimes | null>>();
-/** Achievements change while you play, so they're only kept for a few minutes. */
-const ACHIEVEMENTS_TTL_MS = 5 * 60 * 1000;
-const achievementsCache = new Map<number, { at: number; p: Promise<Achievements | null> }>();
-
 function hltbFor(app: App): Promise<HltbTimes | null> {
   let p = hltbCache.get(app.appid);
   if (!p) {
@@ -47,32 +44,12 @@ function hltbFor(app: App): Promise<HltbTimes | null> {
   return p;
 }
 
-async function loadAchievements(appid: number): Promise<Achievements | null> {
-  const res = await SteamClient.Apps.GetMyAchievementsForApp(String(appid));
-  const data = typeof res === "string" ? JSON.parse(res) : res;
-  const list: any[] = data?.data?.rgAchievements ?? [];
-  if (list.length === 0) return null;
-  const unlocked = list.filter((a) => a.bAchieved).sort((a, b) => (b.rtUnlocked ?? 0) - (a.rtUnlocked ?? 0));
-  const platinum=unlocked.length/list.length>=.9?1:0;
-  const medals=[platinum,0,0,0];
-  for(const entry of unlocked){
-    const rarity=entry.flAchieved;
-    medals[typeof rarity==="number"&&rarity<=10?1:typeof rarity==="number"&&rarity<=25?2:3]++;
-  }
-  return {
-    medals,
-    done: unlocked.length,
-    total: list.length,
-    recent: unlocked.slice(0, 3).map((a) => ({ name: a.strName ?? "", image: a.strImage ?? "" })),
-  };
-}
-
-function achievementsFor(app: App): Promise<Achievements | null> {
-  const hit = achievementsCache.get(app.appid);
-  if (hit && Date.now() - hit.at < ACHIEVEMENTS_TTL_MS) return hit.p;
-  const p = loadAchievements(app.appid).catch(() => null);
-  achievementsCache.set(app.appid, { at: Date.now(), p });
-  return p;
+async function achievementsFor(app:App):Promise<Achievements|null>{
+ const result=await readGameAchievements(window,app.appid,app.app_type===APP_TYPE_SHORTCUT);
+ if(!result.total)return null;
+ const unlocked=result.achievements.filter(a=>a.done).sort((a,b)=>b.unlocked-a.unlocked);
+ const medals=[Number(!!result.platinum),...(['Gold','Silver','Bronze'] as const).map(grade=>unlocked.filter(a=>a.grade===grade).length)];
+ return {medals,done:unlocked.length,total:result.total,recent:unlocked.slice(0,3).map(a=>({name:a.name,image:a.image??''}))};
 }
 
 /**
@@ -88,13 +65,16 @@ function useDelayed<T>(app: App | undefined, delayMs: number, load: ((app: App) 
     }
     setValue({ state: "loading" });
     let alive = true;
-    const timer = window.setTimeout(() => {
+    const refresh = () => {
       load(app).then((v) => {
         if (alive) setValue({ state: "done", value: v });
       });
-    }, delayMs);
+    };
+    const changed=(e:Event)=>{if((e as CustomEvent).detail===app.appid)refresh();};
+    if(load===achievementsFor)window.addEventListener("gh-trophy-saved",changed);
+    const timer = window.setTimeout(refresh,delayMs);
     return () => {
-      alive = false;
+      alive = false;window.removeEventListener("gh-trophy-saved",changed);
       window.clearTimeout(timer);
     };
   }, [app?.appid]);
@@ -106,9 +86,7 @@ export function useHltb(app: App | undefined): Loadable<HltbTimes> {
 }
 
 export function useAchievements(app: App | undefined): Loadable<Achievements> {
-  // Non-Steam shortcuts have no achievements.
-  const steam = app && app.app_type !== APP_TYPE_SHORTCUT ? app : undefined;
-  return useDelayed(steam, 300, achievementsFor);
+  return useDelayed(app, 300, achievementsFor);
 }
 
 /** "45 min", "12 h", "12½ h". */

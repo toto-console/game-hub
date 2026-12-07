@@ -10,7 +10,7 @@ import {focusControl} from '../../navigation';
 import {libraryCSS} from '../library-style';
 import {readDockPresence,OnlineStatusDot} from "../../presence";
 import { Focusable, GamepadButton, GamepadEvent, Navigation } from "@decky/ui";
-import { ReactNode, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { ReactNode, useLayoutEffect, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { IoLibrary } from "react-icons/io5";
 import {
   MdApps,
@@ -129,26 +129,48 @@ function restoreHomeFocus(root:HTMLElement|null){
 }
 
 /** The PS5 home: Games / Media on top (L1 / R1 to switch), icons on the right and one page per tab. */
+let routedLibraryReturn=false;
 export function Ps5Shell({ initialTab = "games" }: { initialTab?: TabId }) {
  useLanguage();
   const [tab, setTab] = useState<TabId>(initialTab);
+  const [libraryHighlighted,setLibraryHighlighted]=useState(false);
+  const libraryPreview=tab==="games"&&libraryHighlighted;
   const [libraryView, setLibraryView] = useState("installed");
   useEffect(()=>{setTab(initialTab);},[initialTab]);
   useEffect(()=>{const open=()=>setTab("library");window.addEventListener(OPEN_GAME_HUB_LIBRARY,open);return()=>window.removeEventListener(OPEN_GAME_HUB_LIBRARY,open);},[]);
   const root = useRef<HTMLDivElement>(null);
+  const libraryNav=useRef<{TakeFocus:()=>boolean}|null>(null);
   const contentNav = useRef<any>(null);
   const firstRender = useRef(true);
   useFocusReveal(root);
 
-  const backHome=useCallback(()=>returnFromGameHubLibrary(initialTab,path=>Navigation.Navigate(path),()=>setTab('games')),[initialTab]);
+  const returningToLibraryTile=useRef(false);
+  const backHome=useCallback(()=>returnFromGameHubLibrary(initialTab,path=>{
+    routedLibraryReturn=true;
+    Navigation.Navigate(path);
+  },()=>{
+    returningToLibraryTile.current=true;
+    setTab('games');
+  }),[initialTab]);
   useEffect(()=>{
     const el=root.current;if(!el)return;
     return connectHomeBackBoundary(el,()=>tab==='games',()=>{if(!resumeRunningGame(el.ownerDocument))restoreHomeFocus(el);});
   },[tab]);
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(tab!=='games')return;
-    const frame=requestAnimationFrame(()=>restoreHomeFocus(root.current));
+    const frame=requestAnimationFrame(()=>{
+      if(!returningToLibraryTile.current&&!routedLibraryReturn){restoreHomeFocus(root.current);return;}
+      const tile=root.current?.querySelector<HTMLElement>('.ghd-library-tile');
+      const surface=tile?.closest<HTMLElement>('.ghd-scroller');
+      if(!tile||!surface)return;
+      returningToLibraryTile.current=false;
+      routedLibraryReturn=false;
+      surface.scrollTo({top:0,behavior:'instant'});
+      const row=tile.closest<HTMLElement>('.ghd-home-row');
+      if(row)row.inert=false;
+      if(!libraryNav.current?.TakeFocus())focusControl(tile);
+    });
     return()=>cancelAnimationFrame(frame);
   },[tab]);
 
@@ -194,9 +216,13 @@ export function Ps5Shell({ initialTab = "games" }: { initialTab?: TabId }) {
         }}
       >
         <div hidden={tab==='library'}><TopIcons /></div>
-        <div hidden={tab!=='games'} inert={tab!=='games'}><HomeTab goTab={goTab} active={tab==='games'}/></div>
+        <div hidden={tab!=='games'} inert={tab!=='games'}><HomeTab libraryNav={libraryNav} goTab={goTab} active={tab==='games'} onLibraryHighlight={setLibraryHighlighted}/></div>
         {tab === "media" && <MediaHome utilities={cards} renderLibrary={()=><CardsTab cards={cards}/>}/>}
-        {tab === "library" && <LibraryTab initialView={libraryView} back={backHome} />}
+        {(libraryPreview||tab==="library")&&<div className="gh-library-stage" data-preview={libraryPreview}
+          onClick={libraryPreview?()=>goTab("library","home-collection"):undefined}
+          onWheel={libraryPreview?e=>{if(e.deltaY>0)goTab("library","home-collection");}:undefined}>
+          <div inert={libraryPreview}><LibraryTab key={libraryPreview?"home-collection":libraryView} preview={libraryPreview} initialView={libraryPreview?"home-collection":libraryView} back={backHome}/></div>
+        </div>}
       </Focusable>
     </div>
   );

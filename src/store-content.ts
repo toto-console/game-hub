@@ -1,6 +1,25 @@
 import {fetchNoCors} from '@decky/api';
 import {httpsURL,plainText} from './game-content';
 export type StoreItem={id:number;name:string;image?:string;category:'Featured'|'Coming soon';hero?:string;description?:string;release?:string};
+export type SteamPromotion={id:number;path:string;name:string;image?:string};
+export function steamPromotions(feeds:Record<string,any>):SteamPromotion[]{
+ const entries=new Map<string,SteamPromotion>();
+ for(const feed of Object.values(feeds)){
+  if(!['cat_spotlight','cat_dailydeal','cat_specials'].includes(feed?.id)||!Array.isArray(feed.items))continue;
+  for(const item of feed.items){
+   if(!item)continue;
+   const match=typeof item.url==='string'?/^https:\/\/store\.steampowered\.com\/(sale|app)\/([\w-]+)(?:\/|[?#]|$)/i.exec(item.url):null;
+   const sale=match?.[1]==='sale';
+   const id=Number(match?.[1]==='app'?match[2]:item.id);
+   if(!sale&&(!Number.isSafeInteger(id)||id<=0||item.type!=null&&item.type!==0))continue;
+   const path=sale?'sale/'+match![2]+'/':'app/'+id+'/';
+   if(entries.has(path))continue;
+   const name=sale?match![2].replace(/([a-z])([A-Z0-9])/g,'$1 $2').replace(/[_-]/g,' '):plainText(item.name||'Steam spotlight');
+   entries.set(path,{id:sale?0:id,path,name,image:httpsURL(item.large_capsule_image)||httpsURL(item.header_image)});
+  }
+ }
+ return [...entries.values()];
+}
 export function parseStoreItems(featured:any,categories:any):StoreItem[]{
  const seen=new Set<number>();const result:StoreItem[]=[];
  for(const [items,category] of [[featured?.featured_win,'Featured'],[categories?.coming_soon?.items,'Coming soon']] as const){

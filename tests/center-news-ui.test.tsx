@@ -14,7 +14,7 @@ it('loads even while focused, opens the real listing and cycles with controller 
  const open=vi.fn();const v=render(<GameNewsCard controls={controls} active open={open}/>);
  v.getByRole('button').focus();
  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
- expect(v.getByText('One')).toBeTruthy();fireEvent.click(v.getByRole('button'));expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10/');
+ expect(v.getByText('One')).toBeTruthy();fireEvent.click(v.getByRole('button'));expect(open).toHaveBeenCalledWith(10);
  fireEvent(v.getByRole('button'),new CustomEvent('vgp_onmenu',{bubbles:true,cancelable:true,detail:{}}));expect(v.getByText('One')).toBeTruthy();expect(v.getByRole('button').parentElement?.getAttribute('data-news-expanded')).toBe('true');
  fireEvent(v.getByRole('button'),new CustomEvent('vgp_onmenu',{bubbles:true,cancelable:true,detail:{}}));expect(v.getByText('Two')).toBeTruthy();
  fireEvent(v.getByRole('button').parentElement!,new Event('gcc_news_collapse'));expect(v.getByRole('button').parentElement?.getAttribute('data-news-expanded')).toBe('false');

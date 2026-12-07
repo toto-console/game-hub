@@ -1,13 +1,13 @@
 import platinumArt from '../../store-theme/assets/completion-trophy.png';
 import {useEffect,useId,useState} from 'react';
-import {MdSportsEsports} from 'react-icons/md';
+import {MdEmojiEvents,MdSportsEsports} from 'react-icons/md';
 import {callable} from '@decky/api';
 import {useAchievements} from './upstream/gameinfo';
 import type {App} from './upstream/steam';
 import type {SystemData} from './welcome-data';
 
 const tiers=['Platinum','Gold','Silver','Bronze'];
-function TrophyArt({tier}:{tier:number}){
+export function TrophyArt({tier}:{tier:number}){
  const id=useId();
  if(tier===0)return <img className="gh-summary-trophy-art" alt="" draggable={false} src={platinumArt}/>;
  const [shade,metal,shine]=[['#866022','#e5b246','#fff0b0'],['#515965','#b9c1cb','#f6fbff'],['#633d32','#bf8066','#f4cbad']][tier-1];
@@ -23,8 +23,8 @@ function TrophyArt({tier}:{tier:number}){
 export function HomeTrophies({app}:{app:App}){
  const result=useAchievements(app);
  const stats=result.state==='done'?result.value:null;
- return <><span className="gh-summary-heading"><TrophyArt tier={0}/>Trophies
- <span className="gh-summary-count">Total: {stats?stats.medals.reduce((a,b)=>a+b,0):'—'}</span></span>
+ return <><span className="gh-summary-heading"><MdEmojiEvents aria-hidden="true" color="white"/>Trophies
+ <span className="gh-summary-count">Total: {stats?stats.done+stats.medals[0]:'—'}</span></span>
  <span className="gh-summary-medals">{tiers.map((name,i)=><span key={name} title={name} aria-label={name+' trophies: '+(stats?.medals[i]??'unavailable')}><TrophyArt tier={i}/>{stats?.medals[i]??'—'}</span>)}</span></>;
 }
 

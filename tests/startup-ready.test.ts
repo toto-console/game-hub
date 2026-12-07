@@ -26,7 +26,7 @@ it('binds the Control Center when Steam publishes the window after component mou
  vi.useFakeTimers();let owner:object|undefined;const release=vi.fn(),bind=vi.fn(()=>release);
  const stop=bindWhenReady(()=>owner,bind);
  vi.advanceTimersByTime(1000);expect(bind).not.toHaveBeenCalled();
- owner={};vi.advanceTimersByTime(250);expect(bind).toHaveBeenCalledExactlyOnceWith(owner);
+ owner={};window.dispatchEvent(new Event('focus'));expect(bind).toHaveBeenCalledExactlyOnceWith(owner);
  vi.advanceTimersByTime(2000);expect(bind).toHaveBeenCalledOnce();
  stop();expect(release).toHaveBeenCalledOnce();expect(vi.getTimerCount()).toBe(0);
 });

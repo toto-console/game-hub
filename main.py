@@ -18,6 +18,31 @@ class Plugin:
 
     steamcord_install_offer = None
 
+    async def retro_connect(self, account, username, key):
+        from retro_achievements import connect
+        return await asyncio.to_thread(connect, decky.DECKY_PLUGIN_SETTINGS_DIR, account, username, key)
+
+    async def retro_query(self, account, operation, number):
+        from retro_achievements import query
+        return await asyncio.to_thread(query, decky.DECKY_PLUGIN_SETTINGS_DIR, account, operation, number)
+
+    async def bundled_curtain_install(self):
+        if os.name != "nt":
+            return None
+        from pathlib import Path
+        from steamcord_companion import install_companion, CURTAIN_DIGEST
+        artifact = "launch-curtain/Launch-Curtain.zip"
+        root = Path(__file__).resolve().parent
+        try:
+            installed = await asyncio.to_thread(install_companion, root, decky.DECKY_PLUGIN_SETTINGS_DIR,
+                name="Launch Curtain", directory="launch-curtain", artifact=artifact, digest=CURTAIN_DIGEST)
+        except PermissionError:
+            installed = False
+        else:
+            if not installed:
+                return None
+        return {"artifact": "file://" + str(root / "third_party" / artifact), "digest": CURTAIN_DIGEST, "installedHere": installed}
+
     async def bundled_steamcord_install(self):
         return self.steamcord_install_offer
 
@@ -214,6 +239,10 @@ class Plugin:
         except OSError:
             return False
 
+    async def controller_power(self):
+        from controller_power import snapshot
+        return await asyncio.to_thread(snapshot)
+
     async def welcome_system(self) -> dict:
         def read():
             from platform_storage import storage_snapshot
@@ -221,20 +250,8 @@ class Plugin:
             storage = storage_snapshot(getattr(decky, "DECKY_USER_HOME", None), decky.DECKY_PLUGIN_SETTINGS_DIR)
             if storage is not None:
                 result["storage"] = storage
-            if os.name == "nt":
-                import ctypes
-                class Battery(ctypes.Structure):
-                    _fields_ = [("type", ctypes.c_ubyte), ("level", ctypes.c_ubyte)]
-                try:
-                    api = ctypes.WinDLL("xinput1_4.dll")
-                    rows = []
-                    for index in range(4):
-                        battery = Battery()
-                        if api.XInputGetBatteryInformation(index, 0, ctypes.byref(battery)) == 0 and battery.type != 0:
-                            rows.append({"index": index + 1, "wired": battery.type == 1, "level": ["Empty", "Low", "Medium", "Full"][min(3, battery.level)] if battery.type in (2, 3) else None})
-                    result["controllers"] = rows
-                except (OSError, AttributeError):
-                    pass
+            from controller_power import snapshot
+            result["controllers"] = [row for row in snapshot() if not row.get("deck")]
             return result
         return await asyncio.to_thread(read)
 

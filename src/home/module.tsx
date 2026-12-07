@@ -1,6 +1,8 @@
 import {ConsoleStore,warmStoreLanding} from './ConsoleStore';
+import {recordCompat} from '../runtime-compat';
 import {setHomeIntegration} from '../center-diagnostics';
 import {TrailerSettings,TRAILER_SETTINGS} from './HomeTrailer';
+import {TrophyProfile,trophyProfile} from '../TrophyProfile';
 import {AchievementsRoute,ACHIEVEMENTS_ROUTE} from '../AchievementsPage';
 import {T} from '../i18n';
 import {homeHeaderCSS,controlCenterHeaders} from '../fullscreen';
@@ -79,7 +81,7 @@ async function update(next:Config){
  try{if(!await save(next))throw Error('Save failed');config=next;sync();status='Dashboard preferences saved.';}catch{status='Dashboard preferences could not be saved. Existing Home is unchanged.';}emit();
 }
 export function startHomeModule(){
- disposed=false;nativeLibraryBypass=false;config=initial;sync();routerHook.addGlobalComponent('GameHubHomeChrome',HomeChrome);routerHook.addRoute(TRAILER_SETTINGS+"/:appid?",TrailerSettings,{exact:true});routerHook.addRoute(ACHIEVEMENTS_ROUTE,AchievementsRoute,{exact:true});routerHook.addRoute(GAME_HUB_HOME,()=>screen('games'),{exact:true});routerHook.addRoute(PREVIEW,()=>screen('games'),{exact:true});routerHook.addRoute(LIBRARY,()=>screen('library'),{exact:true});
+ disposed=false;nativeLibraryBypass=false;config=initial;sync();routerHook.addGlobalComponent('GameHubHomeChrome',HomeChrome);routerHook.addRoute(TRAILER_SETTINGS+"/:appid?",TrailerSettings,{exact:true});routerHook.addRoute(trophyProfile,TrophyProfile,{exact:true});routerHook.addRoute(ACHIEVEMENTS_ROUTE,AchievementsRoute,{exact:true});routerHook.addRoute(GAME_HUB_HOME,()=>screen('games'),{exact:true});routerHook.addRoute(PREVIEW,()=>screen('games'),{exact:true});routerHook.addRoute(LIBRARY,()=>screen('library'),{exact:true});
  routerHook.addRoute("/game-hub/store/:product?",StoreRoute,{exact:true});
  routerHook.addRoute(POST_GAME_ROUTE,PostGameRoute,{exact:true});
  let stopPostGame:(()=>void)|undefined;
@@ -89,6 +91,7 @@ export function startHomeModule(){
  let settingsReady=false;
  // Steam can create a different main window when returning from desktop mode.
  // Observe each history, including the native Home navigation after the initial splash.
+ let recoveredHome=false;
  let boundHistory:any,unlisten:(()=>void)|undefined,scheduled:ReturnType<typeof setTimeout>|undefined;
  const checkHome=()=>{
   const main=Router.WindowStore?.GamepadUIMainWindowInstance;
@@ -100,21 +103,22 @@ export function startHomeModule(){
    stopPostGame=history?.listen&&history.location?watchPostGame(main,sessions,()=>config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&!originalDashboardActive()):undefined;
   }
   if(history!==boundHistory){
-   unlisten?.();boundHistory=history;
+   unlisten?.();boundHistory=history;recoveredHome=false;
    unlisten=history?.listen?.(()=>{clearTimeout(scheduled);scheduled=setTimeout(checkHome,0);});
   }
-  if(settingsReady && history?.location?.pathname?.replace(/\/$/,'')===HOME && doc?.body &&
+  if(history?.location?.pathname?.replace(/\/$/,'')!==HOME)recoveredHome=false;
+  if(!recoveredHome && settingsReady && history?.location?.pathname?.replace(/\/$/,'')===HOME && doc?.body &&
      config.active&&config.dashboard.enabled&&config.dashboard.ps5Home&&!nativeLibraryBypass&&
-     !originalDashboardActive()&&!doc.querySelector('.gh-home-module'))history.replace(GAME_HUB_HOME);
+     !originalDashboardActive()&&!doc.querySelector('.gh-home-module')&&typeof history.replace==='function'){recoveredHome=true;recordCompat('home-recovered');history.replace(GAME_HUB_HOME);}
  };
  checkHome();
  const startupTimer=setInterval(checkHome,1000);
  const stopStartupHome=()=>{clearInterval(startupTimer);clearTimeout(scheduled);unlisten?.();};
- const stopLoading=loadWhenReady(getSettings,raw=>{config={...initial,...raw,active:raw.active===true,dashboard:withDefaults(raw.dashboard)};config.tileScale=Math.max(.8,Math.min(1.2,Number(config.tileScale)||1));config.gap=Math.max(1,Math.min(4,Number(config.gap)||2));settingsReady=true;sync();status=originalDashboardActive()?'Original PS5 Dashboard remains active. Preview the integrated module before migration.':'Integrated Home is available; enable it after testing the preview.';emit();},()=>{status='Waiting for dashboard preferences. Retrying automatically...';emit();});
+ const stopLoading=loadWhenReady(getSettings,raw=>{config={...initial,...raw,active:raw.active===true,dashboard:withDefaults(raw.dashboard)};config.tileScale=Math.max(.8,Math.min(1.2,Number(config.tileScale)||1));config.gap=Math.max(1,Math.min(4,Number(config.gap)||2));settingsReady=true;sync();checkHome();status=originalDashboardActive()?'Original PS5 Dashboard remains active. Preview the integrated module before migration.':'Integrated Home is available; enable it after testing the preview.';emit();},()=>{recordCompat('settings-unavailable');status='Waiting for dashboard preferences. Retrying automatically...';emit();});
  // Decky emits lifecycle changes through its existing state bus; never disable another plugin automatically.
  const bus=(window as any).DeckyPluginLoader?.deckyState?.eventBus;
  const changed=()=>{config={...config};sync();emit();};bus?.addEventListener?.('update',changed);
- return()=>{stopStartupHome();stopPostGame?.();routerHook.removeRoute("/game-hub/store/:product?");routerHook.removeRoute(POST_GAME_ROUTE);stopLoading();window.removeEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);disposed=true;routerHook.removeGlobalComponent('GameHubHomeChrome');sync();bus?.removeEventListener?.('update',changed);routerHook.removeRoute(TRAILER_SETTINGS+"/:appid?");routerHook.removeRoute(ACHIEVEMENTS_ROUTE);routerHook.removeRoute(GAME_HUB_HOME);routerHook.removeRoute(PREVIEW);routerHook.removeRoute(LIBRARY);listeners.clear();};
+ return()=>{stopStartupHome();stopPostGame?.();routerHook.removeRoute("/game-hub/store/:product?");routerHook.removeRoute(POST_GAME_ROUTE);stopLoading();window.removeEventListener(NATIVE_LIBRARY_RECOVERY,recoverLibrary);disposed=true;routerHook.removeGlobalComponent('GameHubHomeChrome');sync();bus?.removeEventListener?.('update',changed);routerHook.removeRoute(TRAILER_SETTINGS+"/:appid?");routerHook.removeRoute(trophyProfile);routerHook.removeRoute(ACHIEVEMENTS_ROUTE);routerHook.removeRoute(GAME_HUB_HOME);routerHook.removeRoute(PREVIEW);routerHook.removeRoute(LIBRARY);listeners.clear();};
 }
 export function HomePreferences({controls,close}:{controls:Controls;close?:()=>void}){
  const c=useSyncExternalStore(subscribe,()=>config),message=useSyncExternalStore(subscribe,()=>status),{Button}=controls;

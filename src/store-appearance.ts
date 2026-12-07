@@ -1,5 +1,5 @@
 import type {WebWindow} from './fullscreen-web';
-import {compatibleSteamPage} from './fullscreen-web';
+import {compatibleSteamPage,profileEditorURL} from './fullscreen-web';
 import type {Settings} from './settings';
 import type {PatchFunction} from './social-entry';
 
@@ -12,7 +12,7 @@ export function activityURL(raw:string){try{const u=new URL(raw);return u.origin
 export function profileOverviewURL(raw:string){try{const u=new URL(raw);return u.origin==='https://steamcommunity.com'&&!u.username&&!u.password&&/^\/(?:id\/[a-zA-Z0-9_-]+|profiles\/\d+)\/?$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['l','snr','insideModal'].includes(k));}catch{return false;}}
 const sameDocument=(a:string,b:string)=>{try{const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
 export function themedStoreURL(url:string){
- if(profileOverviewURL(url))return true;
+ if(profileOverviewURL(url)||profileEditorURL(url))return true;
  if(activityURL(url))return true;
  if(compatibleSteamPage(url)&&url.startsWith('https://store.steampowered.com/'))return true;
  try{const u=new URL(url);return u.origin==='https://store.steampowered.com'&&!u.username&&!u.password&&/^\/cart\/?$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['snr','l','cc'].includes(k));}catch{return false;}
@@ -38,17 +38,18 @@ export function connectStoreAppearance(main:WebWindow,settings:()=>Settings,appl
   };
   void apply(url,options).then(complete,()=>complete({applied:false,reason:'Profile renderer is not ready yet'}));
  };
+ const profilePage=(url:string)=>profileOverviewURL(url)||profileEditorURL(url);
  const refresh=()=>{
   if(disposed)return;
   if(main.LocationPathName!=='/steamweb')cancelRetry();
   try{
-  const prefs=settings();const options=storeOptions(prefs);if(browser&&profileOverviewURL(browser.URL))options.enabled=prefs.enabled&&prefs.profileAppearance;
+  const prefs=settings();const options=storeOptions(prefs);if(browser&&profilePage(browser.URL))options.enabled=prefs.enabled&&prefs.profileAppearance;
   // Retain an already-themed profile while its browser is hidden or changing tabs.
   // Reverting its DOM here made Steam paint the original profile on Back.
-  if(prefs.enabled&&prefs.profileAppearance&&browser&&profileOverviewURL(browser.URL)&&!blocked&&(main.LocationPathName!=='/steamweb'||(!loaded&&browser.BIsLoadingURL())))return;
+  if(prefs.enabled&&prefs.profileAppearance&&browser&&profilePage(browser.URL)&&!blocked&&(main.LocationPathName!=='/steamweb'||(!loaded&&browser.BIsLoadingURL())))return;
   const current=main.HeaderStore.GetCurrentBrowserAndBackstack();
-  const eligible=options.enabled&&main.LocationPathName==='/steamweb'&&!blocked&&(loaded||browser&&profileOverviewURL(browser.URL)&&!browser.BIsLoadingURL())&&browser&&current.browser===browser&&!current.bExternal&&!browser.BIsLoadingURL()&&!browser.LoadErrorCode&&sameDocument(browser.URL,browser.DisplayURL)&&(sameDocument(secure,browser.URL)||!secure&&profileOverviewURL(browser.URL))&&themedStoreURL(browser.URL);
-  if(!eligible&&prefs.enabled&&prefs.profileAppearance&&browser&&profileOverviewURL(browser.URL)&&!blocked)return;
+  const eligible=options.enabled&&main.LocationPathName==='/steamweb'&&!blocked&&(loaded||browser&&profilePage(browser.URL)&&!browser.BIsLoadingURL())&&browser&&current.browser===browser&&!current.bExternal&&!browser.BIsLoadingURL()&&!browser.LoadErrorCode&&sameDocument(browser.URL,browser.DisplayURL)&&(sameDocument(secure,browser.URL)||!secure&&profilePage(browser.URL))&&themedStoreURL(browser.URL);
+  if(!eligible&&prefs.enabled&&prefs.profileAppearance&&browser&&profilePage(browser.URL)&&!blocked)return;
   send(eligible?browser!.URL:'',eligible?options:nativeStoreOptions);
   }catch{send('',nativeStoreOptions);report({applied:false,reason:'Store browser state unavailable; reopen Store to retry'});}
  };
@@ -70,7 +71,8 @@ export function connectStoreAppearance(main:WebWindow,settings:()=>Settings,appl
   if(main.IsAnyVRWindow())return {refresh(){},dispose(){}};
   bind(main.HeaderStore.GetCurrentBrowserAndBackstack().browser??main.m_StoreBrowser);
   const p=patch(main.HeaderStore,'SetCurrentBrowserAndBackstack',args=>{try{if(args[0]){bind(args[0] as typeof browser);queueMicrotask(()=>{if(!disposed)refresh();});}}catch{unbind();send('',nativeStoreOptions);}return original;});cleanups.push(()=>p.unpatch());
-  cleanups.push(main.m_history.listen(()=>{if(main.LocationPathName==='/steamweb'&&browser&&profileOverviewURL(browser.URL))last='';refresh();}));
+  cleanups.push(main.m_history.listen(()=>{if(main.LocationPathName==='/steamweb'&&browser&&profilePage(browser.URL))last='';refresh();}));
  }catch{dispose();report({applied:false,reason:'Store browser integration unavailable; native Steam remains available'});}
+ if(profileEditorURL(browser?.URL||''))refresh();
  return {refresh,dispose};
 }

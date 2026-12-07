@@ -17,7 +17,7 @@ export function bindStoreDirections(root:HTMLElement){
   if(current?.matches('input')&&button>=11&&event.type==='keydown')return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  const scope=root.querySelector('.cs-viewer')??root;
+  const scope=root.querySelector('.cs-install,.cs-viewer,.cs-gift')??root;
   const nodes=Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(node=>node.offsetWidth&&node.offsetHeight);
   const scroll=root.querySelector<HTMLElement>('.cs-scroll');
   if(!current){focusNavigation(nodes[0]);return;}

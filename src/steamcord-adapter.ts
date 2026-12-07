@@ -51,39 +51,44 @@ const pending=new Set<string>();
 export async function sendDiscordMessage(account:string,channel:string,body:string){if(!snowflake(channel)||!body.trim())throw Error('Enter a message first.');const key=account+':'+channel;if(pending.has(key))throw Error('A message is already being sent.');pending.add(key);try{const state=parseDiscordState(await steamcordCall('get_state'));if(!state.connected||state.me?.id!==account)throw Error('Discord account changed. Reopen Steamcord.');const result=await steamcordCall('send_message',channel,body.trim());if(result!==true)throw Error('Steamcord did not confirm sending. Your draft is preserved; check history before retrying.');}finally{pending.delete(key);}}
 
 let companionRequest:Promise<boolean>|undefined;
-export function startBundledSteamcord(){
+export function startBundledSteamcord(){return startCompanion(offerBundledSteamcord);}
+function startCompanion(checkReady:()=>Promise<boolean>){
  let stopped=false,timer:ReturnType<typeof setTimeout>,attempt=0;
  async function check(){
   if(stopped)return;
-  if(await offerBundledSteamcord().catch(()=>false))return;
+  if(await checkReady().catch(()=>false))return;
   if(!stopped&&++attempt<7)timer=setTimeout(check,Math.min(500*2**attempt,5000));
  }
  timer=setTimeout(check,250);
  return ()=>{stopped=true;clearTimeout(timer);};
 }
 export function offerBundledSteamcord(){
- if(!companionRequest)companionRequest=activateCompanion().finally(()=>{companionRequest=undefined;});
+ if(!companionRequest)companionRequest=activateCompanion('Steamcord',steamcordVersion,'bundled_steamcord_install').finally(()=>{companionRequest=undefined;});
  return companionRequest;
 }
-async function activateCompanion(){
+export function startLaunchCurtain(){
+ if(!/Win/i.test(navigator.platform))return ()=>{};
+ return startCompanion(()=>activateCompanion('Launch Curtain','2.5.7','bundled_curtain_install'));
+}
+async function activateCompanion(name:string,version:string,method:string){
  const host=(window as any).DeckyBackend;
- const present=()=>decky()?.plugins?.some(p=>p.name==='Steamcord');
+ const present=()=>decky()?.plugins?.some(p=>p.name===name);
  if(present())return true;
  if(!host)return false;
- const offer=await host.call('loader/call_plugin_method','Game Base Social','bundled_steamcord_install');
+ const offer=await host.call('loader/call_plugin_method','Game Base Social',method);
  if(present())return true;
  if(!offer?.artifact||!offer.digest)return false;
  const disabled=await host.call('utilities/settings/get','disabled_plugins',[]);
  if(!Array.isArray(disabled))return false;
- if(disabled.includes('Steamcord')||present())return true;
+ if(disabled.includes(name)||present())return true;
  if(offer.installedHere){
   // Decky takes its directory snapshot before Game Hub unpacks its companion.
   const registered=await host.call('loader/get_plugins');
-  if(Array.isArray(registered)&&registered.some(p=>p?.name==='Steamcord'))return true;
+  if(Array.isArray(registered)&&registered.some(p=>p?.name===name))return true;
   if(!present()){
-   try{await host.call('utilities/enable_plugin','Steamcord');return true;}catch{/* Fall back to Decky's install prompt. */}
+   try{await host.call('utilities/enable_plugin',name);return true;}catch{/* Fall back to Decky's install prompt. */}
   }
  }
- if(!present())await host.call('utilities/install_plugin',offer.artifact,'Steamcord',steamcordVersion,offer.digest,0);
+ if(!present())await host.call('utilities/install_plugin',offer.artifact,name,version,offer.digest,0);
  return true;
 }

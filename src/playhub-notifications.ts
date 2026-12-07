@@ -1,3 +1,4 @@
+import {fetchImageDataUrl} from './notice-image';
 import {showLinuxPopup} from './linux-popup';
 import {safeNoticeArtwork} from './system-adapters';
 import type {HubNotice} from './notification-store';
@@ -24,6 +25,13 @@ export async function showHubPopup(row:HubNotice,preview:boolean){
  if (/Linux/i.test(navigator.platform)) {
   return showLinuxPopup(payload).ok;
  }
- const result=await (window as any).DeckyBackend.call('loader/call_plugin_method','Game Base Social','emit_ps5_notification',payload);
+ // Decode Discord avatars as PNG in the Windows popup, including on hosts without WebP codecs.
+ const avatar=payload.image&&new URL(payload.image);
+ if(row.source==='Steamcord'&&avatar&&['cdn.discordapp.com','media.discordapp.net'].includes(avatar.hostname)&&/^\/(?:embed\/)?avatars\//.test(avatar.pathname)){
+  avatar.pathname=avatar.pathname.replace(/\.(webp|gif|jpe?g)$/i,'.png');
+  payload.image=avatar.href;
+ }
+ const imageData=row.source==='Steamcord'&&payload.image?await fetchImageDataUrl(payload.image,1200):undefined;
+ const result=await (window as any).DeckyBackend.call('loader/call_plugin_method','Game Base Social','emit_ps5_notification',imageData?{...payload,image_data:imageData}:payload);
  return Boolean(result?.ok);
 }

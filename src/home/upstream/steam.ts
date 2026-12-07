@@ -1,3 +1,4 @@
+import {confirmCloseGame,isGameRunning} from '../../CloseGameDialog';
 import {resumeRunningGame} from '../../resume-running-game';
 import {gameOptionsCSS} from '../game-options-style';
 import {gameAction} from '../../game-action';
@@ -8,7 +9,9 @@ import {Menu,MenuItem,MenuGroup} from '@decky/ui';
 import {playGame,gameById} from "../../game-adapter";
 import {launchShortcutFromLibrary} from "../shortcut-launch";
 import { Navigation, Router, findModuleByExport, showContextMenu } from "@decky/ui";
-import {pluginInventory} from "../../decky-adapter";
+import {libraryMenuComponent,recordCompat} from '../../runtime-compat';
+import {openNativeGameManagement} from '../native-library';
+import {decky,pluginInventory} from "../../decky-adapter";
 import {openDeckyPlugin} from "../../system-adapters";
 import { createElement, type ComponentType } from "react";
 
@@ -94,6 +97,7 @@ interface LibraryMenuProps {
   client: string;
   launchSource: number;
   bInGamepadUI: boolean;
+  omitPrimaryAction?:boolean;
   instance: unknown;
   navigator: unknown;
   additionalActions: ReturnType<typeof createElement>[];
@@ -101,32 +105,40 @@ interface LibraryMenuProps {
 
 let libraryMenu: ComponentType<LibraryMenuProps> | undefined;
 export function openGameMenu(app: App, anchor?: EventTarget | null) {
-  const instance = Router.WindowStore?.GamepadUIMainWindowInstance;
+  const instance = Router?.WindowStore?.GamepadUIMainWindowInstance;
   const item = (label: string, action: () => void, disabled = false) =>
     createElement(MenuItem, {key: label, disabled, onSelected: action}, label);
+  const running=isGameRunning(app.appid);
+  const owner=(anchor as HTMLElement|null)?.ownerDocument?.defaultView??window;
   const actions: ReturnType<typeof createElement>[] = [
+    ...(running?[item('Close Game',()=>confirmCloseGame(app.appid,app.display_name,owner)),item('Resume',()=>{resumeRunningGame(owner.document,app.appid)})]:[]),
     item('Open game menu', () => openGameHubDetails(app)),
     createElement(MenuItem, {key: 'music', onSelected: () => openGameMusic(app.appid)},
       createElement('span', {className: 'gh-game-options-marker'}, createElement('style', null, gameOptionsCSS), 'Game Music')),
   ];
   let plugins: ReturnType<typeof pluginInventory> = [];
   try { plugins = pluginInventory(); } catch { /* Decky is still loading its inventory. */ }
+  const curtain = decky()?.plugins?.find(plugin => plugin.name === 'Launch Curtain');
+  if (curtain && !plugins.some(plugin => plugin.name === curtain.name && plugin.disabled)) {
+    actions.push(item('Launch Curtain', () => Navigation.Navigate('/launch-curtain/' + app.appid)));
+  }
   actions.push(item('Trailer settings',()=>Navigation.Navigate('/game-hub/trailers/'+app.appid)));
   if (plugins.length) actions.push(createElement(MenuGroup, {key: 'plugins', label: 'Plugins'},
     plugins.map(p => item(p.name, () => openDeckyPlugin(p.name, () => Navigation.OpenQuickAccessMenu(999)), p.disabled || !p.loaded))));
   // Render the same patched per-game menu that other Decky plugins extend.
   if (!libraryMenu) {
-    const isLibraryMenu = (e: any) => typeof e?.prototype?.GetTargetApps === 'function' &&
-      typeof e.prototype.BuildManageSubmenu === 'function';
-    const scope = (window as any).DFL?.findModuleScopeByVar?.(isLibraryMenu) ?? findModuleByExport(isLibraryMenu);
-    libraryMenu = Object.values(scope ?? {}).find(isLibraryMenu) as ComponentType<LibraryMenuProps> | undefined;
+    libraryMenu=libraryMenuComponent((window as any).DFL?.findModuleScopeByVar,findModuleByExport) as ComponentType<LibraryMenuProps>|undefined;
   }
-  const menu = libraryMenu ? createElement(libraryMenu, {
+  const navigator=(instance as any)?.Navigator;
+  recordCompat(libraryMenu&&navigator?'menu-native':'menu-fallback');
+
+  const menu = libraryMenu && navigator ? createElement(libraryMenu, {
     overview: app, client: 'mostavailable', launchSource: LAUNCH_SOURCE,
-    bInGamepadUI: true, instance, navigator: (instance as any).Navigator, additionalActions: actions,
+    bInGamepadUI: true, omitPrimaryAction:running, instance, navigator, additionalActions: actions,
   }) : createElement(Menu, {label: app.display_name}, ...actions,
     item('Achievements', () => openAchievements(app)),
-    item('Properties', () => ((instance as any).Navigator as any).AppProperties(app.appid)));
+    item('Manage game in Steam',()=>openNativeGameManagement(app.appid)),
+    item('Properties', () => navigator?.AppProperties?.(app.appid),typeof navigator?.AppProperties!=='function'));
   showContextMenu(menu, anchor ?? undefined);
 }
 

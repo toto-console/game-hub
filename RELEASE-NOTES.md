@@ -1,18 +1,10 @@
-# Game Hub 0.13.2
+# Game Hub 0.13.3
 
-- [Windows · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-Windows-Steam-Stable-x64.zip)
-- [Windows · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-Windows-Steam-Beta-x64.zip)
-- [SteamOS / Bazzite · Steam Stable](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-SteamOS-Bazzite-Steam-Stable-x64.zip)
-- [SteamOS / Bazzite · Steam Beta](https://github.com/toto-console/game-hub/releases/download/v0.13.2/Game-Hub-0.13.2-SteamOS-Bazzite-Steam-Beta-x64.zip)
+This update brings controller-aware Resume prompts, Close Game actions on Home and in the Switcher, a Control Center Battery tab, and a single clock when Control Center opens over Home.
 
-Install the ZIP matching your operating system and Steam client channel through Decky.
+* Choose a per-game launch image from the Windows game menu with Launch Curtain.
+* Reveal hidden achievement details, browse trophies, and use RetroAchievements with supported non-Steam games.
+* Browse Steam events and specials from Home, with selected major releases shown first. The friends counter now uses the game menu’s stacked smileys.
+* Windows Steam Stable with Decky Loader 3.3.1 was reported working by a community tester. SteamOS and Bazzite hardware coverage remains limited.
 
-- Library game pages open with Trophies, Friends and Controller. Scroll down for the description, achievements and news. Back returns to the selected game.
-- Home remembers the game you selected when you return from Settings or Profile. Welcome rotates Friend Activity every 10 seconds, Media Gallery every 15 seconds and Store every 18 seconds.
-- Welcome opens featured games in the Game Hub Store. Browse categories, Store artwork and controller navigation have been updated.
-- Steamcord is bundled for all four downloads. The quick menu includes full-screen access, voice participants and messaging improvements.
-- Recently Played profile cards use graphite panels and silver focus rings.
-
-Windows Steam Stable needs a compatible Stable Decky loader. The Beta Decky 4.0.0-pre1 frontend failed to initialize on the Stable client during testing. If Decky is missing after switching Steam channels, start the matching loader in Playhub.
-
-SteamOS and Bazzite hardware validation is pending.
+Choose the ZIP matching both your operating system and your Steam channel. For Decky Loader 3.3.1 on Windows Steam Stable, choose **Windows-Steam-Stable-x64**.

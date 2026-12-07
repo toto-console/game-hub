@@ -2,7 +2,7 @@ import React from 'react';
 import {it,expect,vi,afterEach,beforeAll} from 'vitest';
 import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 vi.mock('@decky/api',()=>({callable:()=>async()=>({controllers:[{index:1,wired:true}]})}));
-vi.mock('../src/home/upstream/gameinfo',()=>({useAchievements:()=>({state:'done',value:{medals:[0,1,2,5]}})}));
+vi.mock('../src/home/upstream/gameinfo',()=>({useAchievements:()=>({state:'done',value:{done:8,total:12,medals:[0,1,2,5]}})}));
 vi.mock('../src/home/welcome-services',()=>({welcomeServices:()=>undefined}));
 vi.mock('@decky/ui',async()=>{const React=await import('react');return {Navigation:{NavigateToSteamWeb:vi.fn()},GamepadButton:{SELECT:3},Focusable:React.forwardRef(({children,onActivate,focusable,focusClassName,noFocusRing,preferredFocus,onOKActionDescription,onOptionsButton,onOptionsActionDescription,onMenuButton,onMenuActionDescription,onButtonDown,actionDescriptionMap,'flow-children':flow,...props}:any,ref:any)=><div {...props} ref={ref} tabIndex={focusable||onActivate?0:undefined} data-steam-focusable={!!(focusable||onActivate)} onClick={onActivate}>{children}</div>)};});
 vi.mock('../src/themedeck-adapter',()=>({useSoundtrackScope:vi.fn(),highlightSoundtrack:vi.fn()}));

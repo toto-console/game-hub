@@ -46,15 +46,17 @@ function connectFocusGloss(doc, enabled, scopeOverride) {
     const schedule = (animate = false) => { if (animate)
         until = performance.now() + 400; if (!frame)
         frame = win.requestAnimationFrame(paint); };
-    const mark = (value) => { const next = value?.closest?.(targets) ?? null; const owned = next?.closest(scopes) ? next : null; if (active === owned) {
-        schedule();
+    const mark = (value) => { const next = value?.closest?.(targets) ?? null; const owned = next?.closest(scopes) && !next.closest('.ghl-grid') ? next : null; if (active === owned) {
+        if (active)
+            schedule();
         return;
     } active = owned; overlay.classList.remove('gh-reflect-active'); if (active) {
         void overlay.offsetWidth;
         overlay.classList.add('gh-reflect-active');
     } schedule(true); };
     const focus = (e) => mark(e.target), leave = (e) => { const related = e.relatedTarget; mark(related); };
-    const scroll = () => schedule(true), hidden = () => { if (doc.hidden) {
+    const scroll = () => { if (active)
+        schedule(true); }, hidden = () => { if (doc.hidden) {
         active = null;
         until = 0;
         win.cancelAnimationFrame(frame);

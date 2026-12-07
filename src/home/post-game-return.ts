@@ -1,3 +1,5 @@
+import {readGameAchievements} from '../achievements';
+import {recordCompat} from '../runtime-compat';
 const postGamePath = /^\/game-hub\/post-game\/(\d+)\/?$/;
 const exitBackTargets = new WeakMap<object, { menu: string; origin: string }>();
 
@@ -24,21 +26,28 @@ export function watchPostGame(main:any, sessions:any, enabled:()=>boolean) {
   const detailsId=(path:string)=>Number(/^\/library\/app\/(\d+)\/?$/.exec(path)?.[1] || 0);
   const redirect=(id:number)=>{
     exited=0;
-    if(enabled()) history.replace('/game-hub/post-game/'+id);
+    if(enabled()&&typeof history.replace==='function'){recordCompat('post-game-return');history.replace('/game-hub/post-game/'+id);}
   };
   const subscription=sessions?.RegisterForAppLifetimeNotifications?.((event:any)=>{
+    const syncId=event.unAppID||instances.get(event.nInstanceID);
+    if(typeof window!=='undefined'&&Number.isSafeInteger(syncId)&&syncId>0&&syncId<=0xffffffff)void readGameAchievements(window,syncId,syncId>0x7fffffff,true).catch(()=>{});
     const path=history.location.pathname;
+    if(event.bRunning!==true&&event.bRunning!==false)return;
+    recordCompat(event.bRunning?'game-start':'game-stop');
     if(event.bRunning){
       exited=0;
       instances.set(event.nInstanceID,event.unAppID||Number(main.MainRunningAppID)||detailsId(path));
       return;
     }
     exited=event.unAppID||instances.get(event.nInstanceID)||0;
-    exitExpires=Date.now()+30000;
     instances.delete(event.nInstanceID);
+    if(!exited||Array.from(instances.values()).includes(exited)){exited=0;return;}
+    exitExpires=Date.now()+30000;
     if(exited && detailsId(path)===exited) redirect(exited);
   });
-  const unlisten=history.listen((location:{pathname:string},action?:string)=>{
+  const unlisten=history.listen((update:{pathname?:string;location?:{pathname:string};action?:string},action?:string)=>{
+    const location=update.location??update;if(typeof location.pathname!=='string')return;action=update.action??action;
+    recordCompat(location.pathname.startsWith('/game-hub/')?'route-gamehub':'route-native');
     const id=detailsId(location.pathname),fromGame=/^\/apprunning(?:\/|$)/.test(previous);
     rememberHubPage(location.pathname);
     if (postGamePath.test(location.pathname) && (detailsId(previous) || fromGame || exited === Number(postGamePath.exec(location.pathname)?.[1]))) {
@@ -57,5 +66,5 @@ export function watchPostGame(main:any, sessions:any, enabled:()=>boolean) {
     if(id && ((id===exited && Date.now()<exitExpires) || fromGame)) redirect(id);
     else if(id || Date.now()>=exitExpires) exited=0;
   });
-  return ()=>{exitBackTargets.delete(history);unlisten();subscription?.unregister?.();};
+  return ()=>{exitBackTargets.delete(history);unlisten();if(typeof subscription==='function')subscription();else subscription?.unregister?.();};
 }

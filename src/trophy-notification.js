@@ -31,6 +31,8 @@ export function createTrophyVerifier(read, now = Date.now, wait = ms => new Prom
                 const key = JSON.stringify([appid, id, unlocked]);
                 if (announced.has(key)) return false;
                 announced.set(key, time + 130000);
+                if(typeof item.strImage==='string'&&item.strImage.startsWith('https://'))notice.image=item.strImage;
+                notice.unlockTime=item.rtUnlocked;
                 notice.title = item.strName || id;
                 notice.body = item.strDescription || "Achievement unlocked";
                 return true;

@@ -24,3 +24,5 @@ react-icons 5.3.0 is MIT; Google Material icons Apache-2.0; Ionic Ionicons MIT; 
 ## Steamcord
 
 Game Hub includes the upstream Steamcord 1.43.1 Decky release by Necrosiak. Its BSD 3-Clause license is in third_party/steamcord/LICENSE. Component licenses are included in the release archive.
+
+Launch Curtain 2.5.7 by Andrea Sgarro (ZazaMastro) is bundled for Windows under the MIT License. Its archive includes the upstream LICENSE, NOTICE, and Python license.

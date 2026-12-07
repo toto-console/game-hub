@@ -33,8 +33,15 @@ export function PostGameRoute(){
   const app=(window as any).appStore?.GetAppOverviewByAppID(Number(appid));
   return app?<PostGame key={appid} app={app}/>:<Focusable onActivate={goBack}>Game unavailable · Back</Focusable>;
 }
+const menuOrigins=new WeakMap<object,{key:string;appid:number;tab:number;selector:string}>();
 function PostGame({app}:{app:App}){
-  const [tab,setTab]=useState(0),[time,setTime]=useState(new Date());
+  const main=Router?.WindowStore?.GamepadUIMainWindowInstance as any;
+  const locationKey=main?.m_history?.location?.key;
+  const [origin]=useState(()=>{
+    const saved=main&&menuOrigins.get(main);
+    return saved&&saved.appid===app.appid&&saved.key===locationKey?saved:undefined;
+  });
+  const [tab,setTab]=useState<number>(origin?.tab??0),[time,setTime]=useState(new Date());
   const [percent,setPercent]=useState<number>(),[friendCount,setFriends]=useState<number>(),[addons,setAddons]=useState<number>();
   const root=useRef<HTMLDivElement>(null),user=persona(),host=window as any;
   const shortcut=app.app_type===1073741824;
@@ -47,7 +54,7 @@ function PostGame({app}:{app:App}){
       if(live&&Array.isArray(dlc))setAddons(dlc.length);
     }).catch(()=>{});
     const timer=setInterval(()=>setTime(new Date()),15000);
-    const frame=requestAnimationFrame(()=>focusControl(root.current?.querySelector('.gh-primary-action .ghd-button')));
+    const frame=requestAnimationFrame(()=>focusControl(root.current?.querySelector(origin?.selector??'.gh-primary-action .ghd-button')));
     return ()=>{live=false;clearInterval(timer);cancelAnimationFrame(frame);};
   },[app.appid]);
   useEffect(()=>{
@@ -91,10 +98,17 @@ function PostGame({app}:{app:App}){
   const closeNotices=()=>{setShowNotices(false);requestAnimationFrame(()=>focusControl(root.current?.querySelector('[aria-label="Notifications"]')));};
   const online=readDockPresence(host,readSteamFriends(host)).count;
   const web=(url:string)=>openGameHubWeb(url,u=>Navigation.NavigateToSteamWeb(u));
+  const gameOptions=(el:EventTarget|null)=>{
+    if(main&&typeof locationKey==='string'){
+      const action=(el as HTMLElement|null)?.closest?.('.gh-post-action-button')||root.current?.ownerDocument.activeElement?.closest('.gh-post-action-button');
+      menuOrigins.set(main,{key:locationKey,appid:app.appid,tab,selector:action?'.gh-post-action-button':'.gh-post-tab[data-current=true]'});
+    }
+    openGameMenu(app,el);
+  };
   const actions=[
     undefined,()=>Navigation.Navigate(HUB_ROUTE),()=>openAchievements(app),
     ()=>Navigation.Navigate('/game-hub/store/'+app.appid),()=>web('https://steamcommunity.com/app/'+app.appid),
-    ()=>Navigation.Navigate('/media/grid'),(el:HTMLElement)=>openGameMenu(app,el)
+    ()=>Navigation.Navigate('/media/grid'),gameOptions
   ];
   const labels=['Start the game','Open friends','View trophies','Visit store','Open community','Open captures','Game options'];
   const unavailable=shortcut&&[3,4].includes(tab);
@@ -106,7 +120,7 @@ function PostGame({app}:{app:App}){
   let notices:number|undefined;
   try{notices=readTray().filter(n=>n.unread).length;}catch{}
   const pads=Array.from(navigator.getGamepads?.()??[]).filter(Boolean);
-  return <><Focusable inert={showNotices} ref={root} className="gh-post-game" onMenuButton={e=>{e.stopPropagation();e.preventDefault();openGameMenu(app,e.currentTarget);}} onButtonDown={e=>{
+  return <><Focusable inert={showNotices} ref={root} className="gh-post-game" onMenuButton={e=>{e.stopPropagation();e.preventDefault();gameOptions(e.currentTarget);}} onButtonDown={e=>{
     const b=e.detail.button;
     if(b!==GamepadButton.BUMPER_LEFT&&b!==GamepadButton.BUMPER_RIGHT)return;
     e.preventDefault();e.stopPropagation();const next=(tab+(b===GamepadButton.BUMPER_LEFT?-1:1)+tabs.length)%tabs.length;

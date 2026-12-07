@@ -7,6 +7,12 @@ class DiagnosticTests(unittest.TestCase):
   clean=sanitize({'cookies':'secret','steamVersion':'token','contexts':[{'context':'in-game','reason':'private message','lastAction':'native-menu-request','mounted':True,'appid':123,'steamid':'76561190000000000'}]})
   self.assertNotIn('secret',str(clean));self.assertNotIn('private message',str(clean));self.assertNotIn('7656119',str(clean));self.assertEqual(clean['steamVersion'],'unknown')
   self.assertEqual(clean['contexts'][0]['reason'],'unknown');self.assertTrue(clean['contexts'][0]['mounted'])
+ def test_keeps_only_known_events_and_numeric_build(self):
+  events=[{'event':'route-gamehub','at':123,'path':'private account'},{'event':'secret','at':234}]
+  result=sanitize({'steamVersion':'1796257707','deckyVersion':'4.0.0-pre1','events':events})
+  self.assertEqual(result['events'],[{'event':'route-gamehub','at':123}])
+  self.assertEqual(result['steamVersion'],'1796257707')
+  self.assertEqual(result['deckyVersion'],'4.0.0-pre1')
  def test_retains_useful_capability_reason(self):
   clean=sanitize({'inGameIntegration':'unavailable','contexts':[{'context':'in-game','reason':'overlay-activation-unavailable','lastAction':'native-menu-request','lastResult':'overlay-activation-unavailable'}]})
   self.assertEqual(clean['contexts'][0]['lastResult'],'overlay-activation-unavailable')

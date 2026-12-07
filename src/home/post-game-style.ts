@@ -21,7 +21,7 @@ export const postGameCSS=`
 .gh-post-platform{opacity:.72;margin-top:2.5vw}
 .gh-post-game h1{font-size:2.48vw;line-height:1.1;margin:.38vw 0 2.3vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gh-post-game dl{display:flex;gap:3.6vw;margin:0}
-.gh-post-game .gh-post-friends-glyph{width:1.45vw;height:1.45vw;flex:none;color:#fff}
+.gh-post-game header .gh-friends-stack img{border-radius:0;object-fit:contain}
 .gh-post-game dl :is(dt,dd,small){font-family:"Segoe UI",Arial,sans-serif!important}
 .gh-post-game dl dt{font-family:inherit;color:#c1c4c7;text-transform:uppercase!important;font-size:.76vw;font-weight:700;letter-spacing:.09em;line-height:1.2}
 .gh-post-game dl dd{font-family:inherit;white-space:nowrap;font-size:2.25vw;font-weight:700;line-height:1.08;letter-spacing:-.035em;margin:.25vw 0 0}

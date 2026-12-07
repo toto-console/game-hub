@@ -28,15 +28,15 @@ export function GamingModeSettings({controls:{Button},display,audio,close}:{cont
  const c=state.config,active=['Active','Game running'].includes(state.state),names=Object.keys(state.plans);
  const cycle=(value:string,items:string[])=>items[(items.indexOf(value)+1)%items.length];
  const game=runningId();const inGame=!!Number(game);
- const choose=(label:string,key:string,value:string,items:string[])=>row(label+' Â· '+(value||'Off'),()=>void act(key,cycle(value,items)));
+ const choose=(label:string,key:string,value:string,items:string[])=>row(label+' · '+(value||'Off'),()=>void act(key,cycle(value,items)));
  return <section className="gh-gaming"><style>{`
  .gh-gaming{padding:0 .45rem 1rem}.gh-gaming h3{margin:1em 0 .35em}.gh-gaming p{margin:.35em 0 .8em;line-height:1.45}.gh-gaming header{display:flex;align-items:center;gap:.65em;font-size:1.25em}
  .gh-gaming aside{padding:.9em;background:#182334;border-radius:.7em}.gh-gaming .gcc-utility:focus-visible{outline:2px solid white}
- `}</style><header><MdSportsEsports/> Gaming Mode Â· {state.state==='Disabled'?'Off':state.state}</header>
- <p>{state.session} Â· {state.source} power</p>
+ `}</style><header><MdSportsEsports/> Gaming Mode · {state.state==='Disabled'?'Off':state.state}</header>
+ <p>{state.session} · {state.source} power</p>
  {busy&&<LoadingSurface size="screen" label={busy}/>}
  {error&&<p role="alert">{error}</p>}
- {confirm==='enable'?<aside><h3>Enable this gaming session?</h3><p>Power profile: {c.profile}. This changes the PCâ€™s active power plan for the session. Console Lock: {c.console?'On':'Off'}. Exit here to restore your previous plan. A lost connection triggers recovery after 45 seconds.</p>
+ {confirm==='enable'?<aside><h3>Enable this gaming session?</h3><p>Power profile: {c.profile}. This changes the PC’s active power plan for the session. Console Lock: {c.console?'On':'Off'}. Exit here to restore your previous plan. A lost connection triggers recovery after 45 seconds.</p>
  {row('Confirm activation',()=>void act('enable'))}{row('Cancel activation',()=>setConfirm(''))}</aside>:
  active?row('Exit Gaming Mode',()=>void act('restore')):state.supported?row('Enable Gaming Mode',()=>setConfirm('enable')):<p>{state.native?'SteamOS is managing performance through Gamescope.':'A supported power service and standalone recovery interpreter are required.'}</p>}
  {state.record.restoration&&<p>{state.record.restoration}</p>}
@@ -49,18 +49,18 @@ export function GamingModeSettings({controls:{Button},display,audio,close}:{cont
  {state.native&&row('SteamOS performance controls',()=>Navigation.OpenQuickAccessMenu(5))}
  <h3>Console experience</h3>
  {state.os.toLowerCase().includes('windows')&&<><p>Console Lock returns focus from the desktop or taskbar to Big Picture where Windows allows it. Games, sign-in windows, Start, Alt+Tab and accessibility shortcuts stay available. Ctrl+Alt+Shift+F10 exits a locked session.</p>
- {!active&&row('Console Lock Â· '+(c.console?'On':'Off'),()=>c.console?void act('console','off'):setConfirm('lock'))}
+ {!active&&row('Console Lock · '+(c.console?'On':'Off'),()=>c.console?void act('console','off'):setConfirm('lock'))}
  {confirm==='lock'&&<aside>{row('Allow desktop focus recovery',()=>void act('console','on'))}{row('Cancel Console Lock',()=>setConfirm(''))}</aside>}</>}
  {(state.startup?.available||state.startup?.enabled)&&row('Start in Gaming Mode · '+(state.startup.enabled?'On':'Off'),()=>state.startup?.enabled?void act('startup','off'):setConfirm('startup'))}
  {confirm==='startup'&&<aside><p>At your next Windows sign-in, open Steam Big Picture using the registered Steam installation. The Beta applies your session profile once Decky and Game Hub are ready. This adds a current-user startup entry. You can disable it here.</p>{row('Allow sign-in startup',()=>void act('startup','on'))}{row('Cancel startup change',()=>setConfirm(''))}</aside>}
- {row('Control Center shortcut Â· '+(c.tile?'On':'Off'),()=>void act('tile',c.tile?'off':'on'))}
+ {row('Control Center shortcut · '+(c.tile?'On':'Off'),()=>void act('tile',c.tile?'off':'on'))}
  <h3>System</h3>{row('Gaming dashboard',()=>setDash(!dash))}{row('Display settings',display)}{row('Audio settings',audio)}
- {dash&&<aside><h3>Dashboard</h3><p>{data?.hardware.edition} {data?.hardware.version} Â· {data?.hardware.cpu}</p><p>{data?.hardware.gpu?.join(' Â· ')}</p><p>{data?.hardware.displays?.join(' Â· ')}</p>
- {row('System monitor Â· '+(monitor?'On':'Off'),()=>setMonitor(!monitor))}
- {monitor&&<p>CPU {cpu===undefined?'samplingâ€¦':cpu+'%'} Â· Memory {data?.sample.used??'â€”'} / {data?.sample.ram??'â€”'} GB</p>}
+ {dash&&<aside><h3>Dashboard</h3><p>{data?.hardware.edition} {data?.hardware.version} · {data?.hardware.cpu}</p><p>{data?.hardware.gpu?.join(' · ')}</p><p>{data?.hardware.displays?.join(' · ')}</p>
+ {row('System monitor · '+(monitor?'On':'Off'),()=>setMonitor(!monitor))}
+ {monitor&&<p>CPU {cpu===undefined?'sampling…':cpu+'%'} · Memory {data?.sample.used??'—'} / {data?.sample.ram??'—'} GB</p>}
  {inGame&&row('Return to running game',close)}
  <h3>Background applications</h3>{data?.apps.length===0&&<p>No supported discretionary apps with visible windows.</p>}
- {data?.apps.map(app=>row('Manage '+app.name+' Â· '+app.pid,()=>setConfirm('app:'+app.pid)))}
+ {data?.apps.map(app=>row('Manage '+app.name+' · '+app.pid,()=>setConfirm('app:'+app.pid)))}
  {confirm.startsWith('app:')&&<><p>Closing the application may interrupt playback, downloads or unsaved work. Its own save prompts still apply.</p>
  {['switch','close'].map(op=>row(op==='close'?'Request graceful close':'Switch to window',async()=>{try{const apps=await callable<[string,number],Dashboard['apps']>('gaming_app')(op,Number(confirm.slice(4)));setData(d=>d&&({...d,apps}));setConfirm('')}catch(e){setError(String(e))}}))}
  {row('Cancel application action',()=>setConfirm(''))}</>}</aside>}

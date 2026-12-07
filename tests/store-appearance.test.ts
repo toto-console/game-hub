@@ -53,9 +53,10 @@ it('applies the independent profile preference without enabling Store styling',(
  const x=setup();x.browser.URL=x.browser.DisplayURL='https://steamcommunity.com/id/example';x.set({storeAppearance:false,profileAppearance:true});x.load();expect(x.apply).toHaveBeenLastCalledWith(x.browser.URL,expect.objectContaining({enabled:true}));
  x.set({profileAppearance:false});expect(x.apply).toHaveBeenLastCalledWith('',expect.objectContaining({enabled:false}));
 });
-it('profile route remains limited to overview and safe query keys',()=>{
+it('recognizes the profile and its editor while preserving native protected pages',()=>{
  expect(themedStoreURL('https://steamcommunity.com/profiles/76561190000000000?insideModal=0')).toBe(true);
- for(const u of ['https://steamcommunity.com/id/example/edit','https://steamcommunity.com/id/example/inventory/','https://steamcommunity.com/id/example?token=secret'])expect(themedStoreURL(u)).toBe(false);
+ expect(themedStoreURL('https://steamcommunity.com/id/example/edit/info')).toBe(true);
+ for(const u of ['https://steamcommunity.com/id/example/edit/unknown','https://checkout.steampowered.com/checkout/','https://steamcommunity.com/id/example/inventory/','https://steamcommunity.com/id/example?token=secret'])expect(themedStoreURL(u)).toBe(false);
 });
 it('keeps the profile theme across hash tabs and hidden-browser returns, but honors disable',()=>{const x=setup();x.browser.URL=x.browser.DisplayURL='https://steamcommunity.com/id/example';x.load();x.apply.mockClear();x.browser.URL=x.browser.DisplayURL+='\u0023ghp-games';x.emit('history-changed');expect(x.apply).toHaveBeenLastCalledWith(x.browser.URL,expect.objectContaining({enabled:true}));x.apply.mockClear();x.main.LocationPathName='/library/home';x.route();expect(x.apply).not.toHaveBeenCalled();x.set({profileAppearance:false});expect(x.apply).toHaveBeenLastCalledWith('',expect.objectContaining({enabled:false}));});
 it('accepts Steam’s provisional nonsecure notification followed by a verified certificate',()=>{const x=setup();x.browser.URL=x.browser.DisplayURL='https://steamcommunity.com/id/example';x.emit('start-request',x.browser.URL);x.emit('page-security',x.browser.URL,{bIsSecure:false,bHasCertError:false});x.emit('page-security',x.browser.URL,{bIsSecure:true,bHasCertError:false});x.emit('finished-request');expect(x.apply).toHaveBeenLastCalledWith(x.browser.URL,expect.objectContaining({enabled:true}));});

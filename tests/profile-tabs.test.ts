@@ -8,7 +8,7 @@ const q=(queryKey:any[],data:any)=>({queryKey,state:{data}});
 const games=()=>page([q(['OwnedGames',owner],[{appid:1,name:'Real Game',playtime_forever:120,has_community_visible_stats:true}]),q(['OwnedGames',other],[{appid:2,name:'Wrong player'}]),q(['AchievementGroupsProgress',owner],{1:{unlocked:1,achievable:2}}),q(['FollowedGamesList',owner],[3])],{steamid:owner,listData:{rgRecentlyPlayedGames:[{appid:1,name:'Real Game'}],mapFollowedUnownedGames:{v:[[3,{appid:3,name:'Followed Game'}]]}}});
 const achievements=()=>page([q(['achievements',1,'schema_v2'],{groups:[{ispublic:true,achievements:[{internal_key:1,name:'Rare earned',description:'Real description',icon_achieved:'a.jpg'},{internal_key:2,name:'Secret spoiler',description:'Spoiler',hidden:true,icon_achieved:'b.jpg'}]}]}),q(['achievements',1,'user_achievements',other],{achievements:{2:{unlocked:true}}}),q(['achievements',1,'user_achievements',owner],{achievements:{1:{unlocked:true,unlock_time:1000}}}),q(['achievements',1,'globalpercentages'],{percentages:{1:3,2:1}})],{targetSteamId:owner,appid:1});
 let stop=()=>{};
-afterEach(()=>{stop();document.body.innerHTML='';vi.restoreAllMocks();});
+afterEach(()=>{stop();localStorage.clear();document.body.innerHTML='';vi.restoreAllMocks();});
 function setup(fetcher:any=vi.fn(async(url:string)=>({ok:true,url,text:async()=>new XMLSerializer().serializeToString(url.includes('/achievements/')?achievements():games())}))){
  document.body.innerHTML='<section class="ghp-shell"><header class="ghp-hero">Identity</header><nav class="ghp-nav"><div class="ghp-tabs">'+['Overview','Games','Achievements','Friends','Groups','Inventory','Reviews'].map(x=>`<a data-ghp-focus href="${base}">${x}</a>`).join('')+'</div></nav><div class="overview">Profile identity</div></section><section data-ghp-remaining>Comments</section>';
  Object.defineProperty(document,'hidden',{configurable:true,value:false});const loc={hash:'',href:base};const history={replaceState:vi.fn((_a:any,_b:any,h:string)=>{loc.hash=h;})};
@@ -43,11 +43,17 @@ it('does not rebuild a tab when its current label is activated again',async()=>{
 
 it('returns from content to the selected tab before returning to Overview',async()=>{const x=setup();x.click(1);await vi.waitFor(()=>expect(document.querySelector('.ghp-game-card')).not.toBeNull());(document.querySelector('.ghp-game-card') as HTMLElement).focus();window.dispatchEvent(new CustomEvent('vgp_oncancel',{cancelable:true}));expect(x.shell.getAttribute('data-tab')).toBe('Games');expect(document.activeElement?.textContent).toBe('Games');await new Promise(resolve=>setTimeout(resolve,270));window.dispatchEvent(new CustomEvent('vgp_oncancel',{cancelable:true}));expect(x.shell.getAttribute('data-tab')).toBe('Overview');});
 
-it.each([[10,10,true],[89,100,false],[90,100,true],[99,100,true],[0,0,false],[11,10,false],[null,null,false]])('shows the supplied completion trophy from ninety percent through completion %s/%s',async(unlocked,total,complete)=>{
+it.each([[10,10,true],[84,100,false],[85,100,true],[99,100,true],[0,0,false],[11,10,false],[null,null,false]])('shows the Platinum indicator from 85% through full completion %s/%s',async(unlocked,total,visible)=>{
  const parsed=games(),node=parsed.querySelector('#valve-ssr-data')!,data=JSON.parse(node.textContent!),query=JSON.parse(data.renderContext.queryData);query.queries.find((q:any)=>q.queryKey[0]==='AchievementGroupsProgress').state.data={1:{unlocked,achievable:total}};data.renderContext.queryData=JSON.stringify(query);node.textContent=JSON.stringify(data);
  const x=setup(vi.fn(async()=>({ok:true,url:base+'/games/',text:async()=>new XMLSerializer().serializeToString(parsed)})));x.click(2);await vi.waitFor(()=>expect(document.querySelector('.ghp-trophy-game')).not.toBeNull());
- const row=document.querySelector('.ghp-trophy-game')!;expect(!!row.querySelector('.ghp-completion-trophy')).toBe(complete);expect(!!row.querySelector('.ghp-trophy-earned svg')).toBe(!complete);
- if(complete){expect(row.querySelectorAll('.ghp-trophy-snow i')).toHaveLength(18);expect(row.querySelector('.ghp-completion-trophy')?.getAttribute('aria-label')).toContain(unlocked===total?'100%':'in progress');expect(row.querySelector('[tabindex]')).toBeNull();}
+ const row=document.querySelector('.ghp-trophy-game')!;
+ expect(row.querySelectorAll('.ghp-grade-slot')).toHaveLength(3);
+ const icon=row.querySelector('.ghp-grade-platinum');
+ if(visible){
+  expect(icon?.getAttribute('aria-label')).toBe('Platinum earned');
+  expect(icon?.nextElementSibling?.textContent).toBe(Math.floor(Number(unlocked)*100/Number(total))+'%');
+ }else expect(icon).toBeNull();
+ expect(row.querySelector('[tabindex]')).toBeNull();
 });
 it('opens with the most recently played game and filters platinum progress inclusively',async()=>{
  const owned=[89,90,99,100].map(n=>({appid:n,name:'Game '+n,rtime_last_played:n,playtime_forever:101-n}));
@@ -55,22 +61,15 @@ it('opens with the most recently played game and filters platinum progress inclu
  const x=setup(async()=>({ok:true,url:base+'/games/',text:async()=>new XMLSerializer().serializeToString(parsed)}));x.click(2);
  const ids=()=>Array.from(document.querySelectorAll<HTMLElement>('.ghp-trophy-game'),n=>n.dataset.appid);
  await vi.waitFor(()=>expect(ids()).toEqual(['100','99','90','89']));
- expect(document.querySelector('.ghp-trophy-summary > :first-child strong')?.textContent).toBe('1');
- const toggle=Array.from(document.querySelectorAll('button')).find(n=>n.textContent?.includes('90–100%'))!;toggle.click();expect(ids()).toEqual(['100','99','90']);toggle.click();expect(ids()).toHaveLength(4);
+ expect(document.querySelector('.ghp-trophy-summary > :first-child strong')?.textContent).toBe('4');
+ const toggle=Array.from(document.querySelectorAll('button')).find(n=>n.textContent?.includes('85–100%'))!;toggle.click();expect(ids()).toEqual(['100','99','90','89']);toggle.click();expect(ids()).toHaveLength(4);
 });
 
-it('assigns a single progress tier at each threshold and counts only fully completed games',async()=>{
- const percentages=[0,1,20,21,29,30,50,51,59,60,80,81,89,90,99,100];
- const owned=percentages.map(p=>({appid:p+1,name:'Progress '+p}));
- const data=page([q(['OwnedGames',owner],owned),q(['AchievementGroupsProgress',owner],Object.fromEntries(percentages.map(p=>[p+1,{unlocked:p,achievable:100}])))],{steamid:owner});
- const ui=setup(async()=>({ok:true,url:base+'/games/',text:async()=>new XMLSerializer().serializeToString(data)}));ui.click(2);
- await vi.waitFor(()=>expect(document.querySelectorAll('.ghp-trophy-game')).toHaveLength(percentages.length));
- for(const pct of percentages){
-  const row=document.querySelector('[data-appid="'+(pct+1)+'"].ghp-trophy-game')!;
-  const expected=pct>=90?'platinum':pct>=60?'gold':pct>=30?'silver':pct>=1?'bronze':undefined;
-  expect(row.querySelector('.ghp-metal-trophy')?.getAttribute('data-tier')??(row.querySelector('.ghp-completion-trophy')?'platinum':undefined)).toBe(expected);
- }
- expect(document.querySelector('.ghp-platinum-total strong')?.textContent).toBe('1');
+it('shows real earned grades for the viewed player in console order',async()=>{
+ setup().click(2);
+ await vi.waitFor(()=>expect(Array.from(document.querySelectorAll('.ghp-grade-slot b'),n=>n.textContent)).toEqual(['1','0','0']));
+ expect(Array.from(document.querySelectorAll<HTMLElement>('.ghp-grade-slot'),n=>n.title)).toEqual(['Gold','Silver','Bronze']);
+ expect(document.querySelector('.ghp-trophy-earned > .ghp-trophy-progress:first-child')?.textContent).toBe('50%');
 });
 
 it('requests square artwork for visible trophy rows and retains the Steam cover on failure',async()=>{
@@ -92,4 +91,20 @@ it('requests square artwork for visible trophy rows and retains the Steam cover 
   expect(image.src).toContain('/grid/example.png');
   image.dispatchEvent(new Event('error'));expect(image.src).toBe(fallback);
  }finally{vi.unstubAllGlobals();}
+});
+
+it('recognizes a new Platinum after Steam updates progress and retains it after DLC',async()=>{
+ let unlocked=84,total=100;
+ const x=setup(async(url:string)=>{
+  const parsed=page([q(['OwnedGames',owner],[{appid:1,name:'Game'}]),q(['AchievementGroupsProgress',owner],{1:{unlocked,achievable:total}})],{steamid:owner});
+  return {ok:true,url,text:async()=>new XMLSerializer().serializeToString(parsed)};
+ });
+ x.click(2);
+ const count=()=>document.querySelector('.ghp-platinum-total strong')?.textContent;
+ await vi.waitFor(()=>expect(count()).toBe('0'));
+ unlocked=85;document.dispatchEvent(new Event('visibilitychange'));
+ await vi.waitFor(()=>expect(count()).toBe('1'));
+ total=200;document.dispatchEvent(new Event('visibilitychange'));
+ await vi.waitFor(()=>expect(document.querySelector('.ghp-trophy-progress')?.textContent).toBe('42%'));
+ expect(count()).toBe('1');
 });

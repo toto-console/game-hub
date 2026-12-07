@@ -46,3 +46,9 @@ describe('recent play records',()=>{
   expect(recentLibrary(host,10).map(a=>a.appid)).toEqual([1,2]);
  });
 });
+it('keeps subscribed games visible while Steam initializes custom collections',()=>{
+ const game=app(1);
+ const host={appStore:{allApps:[game]},collectionStore:{get userCollections(){throw Error('not ready')}}};
+ expect(readLibrary(host).entries).toEqual([game]);
+ expect(readLibrary(host).collections).toEqual([]);
+});

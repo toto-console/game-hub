@@ -12,7 +12,7 @@ export function gameAction(host:DownloadHost,app:LibraryApp,running=false,snapsh
 
  if(transfer)return {kind:'downloads',label:transfer.error?'Download error — View Downloads':transfer.status+(transfer.percent!==undefined?' — '+Math.round(transfer.percent)+'%':' — View Downloads'),percent:transfer.percent};
 
- if(running)return {kind:'running',label:'View running game'};
+ if(running)return {kind:'running',label:'Resume'};
 
  if(app.app_type===SHORTCUT||isInstalled(app))return {kind:'play',label:'Play'};
 

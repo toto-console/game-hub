@@ -1,13 +1,12 @@
-import {resumeRunningGame} from './resume-running-game';
-import {Router} from '@decky/ui';
+import {canResumeGame,resumeRunningGame} from './resume-running-game';
 import {downloadSource,useDownloadTick} from './downloads-live';
 import {useEffect,useState} from 'react';
 import {gameAction,openGameDownloads} from './game-action';
 import {type LibraryApp} from './library-data';
-import {launch,openDetails,openGameHubDetails,runningAppId} from './home/upstream/steam';
+import {launch,openDetails,openGameHubDetails} from './home/upstream/steam';
 import {Button} from './home/upstream/components';
 export function useGameAction(app:LibraryApp){
- const read=()=>gameAction(window as any,(window as any).appStore?.GetAppOverviewByAppID(app.appid)??app,Router.RunningApps?.some(a=>Number(a.appid)===app.appid)||runningAppId()===app.appid,downloadSource.getSnapshot());
+ const read=()=>gameAction(window as any,(window as any).appStore?.GetAppOverviewByAppID(app.appid)??app,canResumeGame(app.appid),downloadSource.getSnapshot());
  const [state,setState]=useState(read);
  useDownloadTick(()=>{const next=read();setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);},[app.appid]);
  return state;
@@ -16,7 +15,7 @@ export function GameAction({app,onFocus,playLabel}:{app:LibraryApp;onFocus?:()=>
  const state=useGameAction(app),[error,setError]=useState('');
  const activate=async(anchor:HTMLElement|null)=>{setError('');try{
   const host=window as any,current=host.appStore?.GetAppOverviewByAppID(app.appid)??app;
-  const now=gameAction(host,current,Router.RunningApps?.some(a=>Number(a.appid)===app.appid)||runningAppId()===app.appid);
+  const now=gameAction(host,current,canResumeGame(app.appid));
   if(now.kind==='downloads')openGameDownloads(app.appid,anchor as HTMLElement);
   else if(now.kind==='install'){
    if(!anchor?.closest('.gh-post-game,.gh-library-detail'))openGameHubDetails(app);

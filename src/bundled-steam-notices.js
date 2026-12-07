@@ -1,3 +1,7 @@
+import {noticePreferences} from './trophy-preferences';
+import {accountOf,gameRecord} from './trophy-ledger';
+import {readGameAchievements} from './achievements';
+import {fetchImageDataUrl} from './notice-image';
 import {steamcordNoticeAvatar} from './steamcord-notice-avatar';
 import {createTrophyVerifier} from './trophy-notification';
 const verifyTrophy = createTrophyVerifier(id => window.SteamClient.Apps.GetMyAchievementsForApp(id));
@@ -663,38 +667,6 @@ function inferBestImage(raw, kind) {
         .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score || a.path.length - b.path.length);
     return candidates[0]?.value || "";
-}
-async function fetchImageDataUrl(url, timeoutMs = 3500) {
-    let source = String(url || "").trim();
-    if (!source)
-        return "";
-    if (/^data:image\//i.test(source))
-        return source;
-    if (/^\/\//.test(source))
-        source = `https:${source}`;
-    if (!/^https?:\/\//i.test(source))
-        return "";
-    try {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-        const response = await fetch(source, { signal: controller.signal, cache: "force-cache" });
-        window.clearTimeout(timer);
-        if (!response.ok)
-            return "";
-        const blob = await response.blob();
-        if (!blob.size || blob.size > 2000000)
-            return "";
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let binary = "";
-        const chunk = 0x8000;
-        for (let i = 0; i < bytes.length; i += chunk) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-        }
-        return `data:${blob.type || "image/png"};base64,${btoa(binary)}`;
-    }
-    catch {
-        return "";
-    }
 }
 function numberField(obj, keys) {
     for (const key of keys) {
@@ -1433,7 +1405,25 @@ function send(target, notification) {
                 payload.image = inferred;
         }
         void (async () => {
-            if (payload.kind === "achievement" && !await verifyTrophy(payload)) return;
+            if (payload.kind === "achievement") {
+                const account=accountOf(window), prefs=noticePreferences();
+                if(!await verifyTrophy(payload)||account!==accountOf(window))return;
+                const result=await readGameAchievements(window,payload.appid,false,true);
+                if(!prefs.enabled||account!==accountOf(window))return;
+                const item=result.achievements.find(a=>a.id===payload.achievement_id&&a.done);
+                const record=account?await gameRecord(account,payload.appid).catch(()=>undefined):undefined;
+                if(account!==accountOf(window))return;
+                const key='gh-trophy-notice:'+account+':'+payload.appid;
+                try{
+                    const last=JSON.parse(localStorage.getItem(key)||'{}');
+                    if(last.time===payload.unlockTime&&last.ids?.includes(payload.achievement_id))return;
+                    payload.platinum=!!record?.platinumUnlock&&record.platinumUnlock===payload.unlockTime&&!last.platinum;
+                    localStorage.setItem(key,JSON.stringify({time:payload.unlockTime,ids:[...(last.time===payload.unlockTime?last.ids||[]:[]),payload.achievement_id],platinum:payload.platinum||last.platinum}));
+                }catch{}
+                payload.grade=payload.platinum?'Platinum':item?.grade;
+                payload.body=payload.grade?payload.grade+' · Trophy earned!':'Trophy earned!';
+                payload.sound_enabled=prefs.sound;payload.duration_ms=prefs.duration*1000;
+            }
             if (payload.kind === "controller") {
                 const className = nativeNotificationClassName(originalData);
                 const nativeConnected = className === "CClientNotificationControllerConnected" || raw?.controller_event === "connected";

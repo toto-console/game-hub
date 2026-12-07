@@ -38,15 +38,18 @@ function subscribe(listener:()=>void){
  }
  return ()=>{listeners.delete(listener);if(!listeners.size){stop?.();stop=undefined}};
 }
-export function watchCallMembers(notify:(name:string,joined:boolean)=>void){
+function memberPicture(member:{id:string;avatar?:string}){
+ return member.avatar??('https://cdn.discordapp.com/embed/avatars/'+String((BigInt(member.id)>>22n)%6n)+'.png');
+}
+export function watchCallMembers(notify:(name:string,joined:boolean,avatar:string)=>void){
  let previous:DiscordState|undefined;
  return subscribe(()=>{
   const next=snapshot,before=previous;
   previous=next;
   if(!next?.voice||!before?.voice||before.voice.id!==next.voice.id||before.me?.id!==next.me?.id)return;
   const oldUsers=new Map(before.voice.users.map(u=>[u.id,u])),newUsers=new Map(next.voice.users.map(u=>[u.id,u]));
-  for(const u of newUsers.values())if(u.id!==next.me?.id&&!oldUsers.has(u.id))notify(u.name,true);
-  for(const u of oldUsers.values())if(u.id!==next.me?.id&&!newUsers.has(u.id))notify(u.name,false);
+  for(const u of newUsers.values())if(u.id!==next.me?.id&&!oldUsers.has(u.id))notify(u.name,true,memberPicture(u));
+  for(const u of oldUsers.values())if(u.id!==next.me?.id&&!newUsers.has(u.id))notify(u.name,false,memberPicture(u));
  });
 }
 export const useDiscordParty=()=>useSyncExternalStore(subscribe,()=>snapshot);

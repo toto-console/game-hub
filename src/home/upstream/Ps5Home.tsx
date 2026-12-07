@@ -41,7 +41,7 @@ import {
   MdShoppingBag,
 } from "react-icons/md";
 
-import { ActionTile, Art, Button, GameTile, Row } from "./components";
+import { type TileNavRef, ActionTile, Art, Button, GameTile, Row } from "./components";
 import { ActionCard, ActionCards, GameCards } from "./InfoCards";
 import { currentSettings } from "./settings";
 import { t } from "./i18n";
@@ -191,6 +191,7 @@ function GameInfo({ pick, selected=pick, presented=true, descriptions, onFocus }
 }
 
 interface TopRowProps {
+  libraryNav?:TileNavRef;
   recents: App[];
   goTab: GoTab;
   onTopRow: (pick: Pick, el: HTMLElement) => void;
@@ -207,7 +208,7 @@ interface LowerRowsProps {
  * All the tiles. Memoized with stable props, so moving the focus only re-renders the background
  * and the game info, not every tile (each one is a Steam focus node, which is costly to update).
  */
-const TopRow = memo(function TopRow({ recents, goTab, onTopRow }: TopRowProps) {
+const TopRow = memo(function TopRow({ recents, goTab, onTopRow, libraryNav }: TopRowProps) {
  useLanguage();
   const store: Pick = {
     store:true,
@@ -227,7 +228,7 @@ const TopRow = memo(function TopRow({ recents, goTab, onTopRow }: TopRowProps) {
     title: steamLib ? t.steamLibrary : t.library,
     description: steamLib ? t.steamLibraryTileDesc : t.libraryDesc,
     icon: <LibraryIcon />,
-    go: () => goTab("library"),
+    go: () => goTab("library", "home-collection"),
     cards: [],
   };
   const welcome:Pick={welcome:true,title:'Welcome',description:'',icon:<WelcomeIcon/>,go:()=>{const el=document.querySelector<HTMLElement>('[data-welcome-entry]');focusControl(el);},cards:[]};
@@ -254,6 +255,8 @@ const TopRow = memo(function TopRow({ recents, goTab, onTopRow }: TopRowProps) {
         ))}
         <ActionTile
           icon={library.icon}
+          className="ghd-library-tile"
+          navRef={libraryNav}
           label={library.title}
           size="home"
           onFocus={(el) => onTopRow(library, el)}
@@ -300,7 +303,7 @@ const LowerRows = memo(function LowerRows({ favorites, installed, goTab, onLower
   );
 });
 
-export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean }) {
+export function HomeTab({ goTab,active=true,onLibraryHighlight,libraryNav }: { libraryNav?:TileNavRef; goTab: GoTab;active?:boolean;onLibraryHighlight?:(selected:boolean)=>void }) {
  useLanguage();
   const revision=useLibraryRevision(active);
   const recents = useMemo(() => recentApps(RECENT_COUNT), [revision]);
@@ -366,14 +369,20 @@ export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean })
     return()=>el.removeEventListener('wheel',wheel);
   },[active,welcomeSelected]);
   const librarySelected=!!pick&&!("app" in pick)&&!!pick.library;
-  const covers=useMemo(()=>{
-    const games=new Map<number,App>();
-    for(const app of [...recents,...installed,...gameApps()]){
-      if(app.app_type===APP_TYPE_GAME||app.app_type===APP_TYPE_SHORTCUT)games.set(app.appid,app);
-      if(games.size===12)break;
-    }
-    return [...games.values()];
-  },[recents,installed]);
+  useLayoutEffect(()=>{onLibraryHighlight?.(librarySelected);},[librarySelected,onLibraryHighlight]);
+  useEffect(()=>{
+    const surface=scroller.current;
+    if(!active||!librarySelected||!surface)return;
+    const enter=(event:Event)=>{
+      const down=event.type==='wheel'?(event as WheelEvent).deltaY>0:
+        event.type==='keydown'?(event as KeyboardEvent).key==='ArrowDown':(event as CustomEvent).detail?.button===10;
+      if(!down)return;
+      event.preventDefault();event.stopImmediatePropagation();
+      if(!(event as KeyboardEvent).repeat&&!(event as CustomEvent).detail?.is_repeat)goTab('library','home-collection');
+    };
+    for(const name of ['wheel','keydown','vgp_ondirection'])surface.addEventListener(name,enter,{capture:true,passive:false});
+    return ()=>{for(const name of ['wheel','keydown','vgp_ondirection'])surface.removeEventListener(name,enter,true);};
+  },[active,librarySelected,goTab]);
   const storeSelected=!!pick&&!("app" in pick)&&!!pick.store;
   const pickedApp = pick && "app" in pick ? pick.app : undefined;
   useSoundtrackScope("home",active,pickedApp?.appid);
@@ -542,20 +551,17 @@ export function HomeTab({ goTab,active=true }: { goTab: GoTab;active?:boolean })
       {wallpaper&&!globalWallpaper&&<HomeBackdrop retain={librarySelected||(welcomeSelected&&wallpaper.background!=='existing')} app={welcomeSelected&&wallpaper.background==='existing'?initialApp:missingArt?undefined:sceneApp} nearby={recents} dim={lowered}>{active&&pickedApp&&pickedApp.appid===sceneApp?.appid&&pickedApp.app_type!==APP_TYPE_SHORTCUT&&<HomeTrailer key={pickedApp.appid} appid={pickedApp.appid}/>}</HomeBackdrop>}
       {wallpaper&&wallpaper.background!=='existing'&&<WelcomeBackground home active={active} hidden={!globalWallpaper&&!welcomeSelected&&!(pickedApp&&scene&&"welcome" in scene&&scene.welcome)} settings={wallpaper} app={recents.find(a=>a.app_type!==APP_TYPE_SHORTCUT)}/>}
       <div aria-hidden="true" className={`gh-store-backdrop ${(storeSelected||(pickedApp&&scene&&'store' in scene&&scene.store))?'gh-store-visible':''}`}>{storeHero.length>0&&<Art sources={storeHero}/>}</div>
-      {covers.length>0&&<div className="gh-library-backdrop" data-visible={librarySelected||!!(pickedApp&&scene&&'library' in scene&&scene.library)} aria-hidden="true" style={{gridTemplateColumns:`repeat(${Math.ceil(covers.length/(covers.length>4?2:1))},minmax(0,1fr))`,gridTemplateRows:covers.length>4?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)'}}>
-        {covers.map(app=><div key={app.appid}><Art sources={covers.length<4?[...heroUrls(app),...portraitUrls(app)]:[...portraitUrls(app),...heroUrls(app),...landscapeUrls(app)]} fallback={<span>{app.display_name}</span>}/></div>)}
-      </div>}
       <style>{`.ghd-store-hero{justify-content:flex-start;padding-top:6vh;padding-bottom:3vh}.gh-store-backdrop{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 300ms ease;background:linear-gradient(120deg,#030911,#102e4c);overflow:hidden}.gh-store-backdrop.gh-store-visible{opacity:1}.gh-store-backdrop img{animation:gh-store-art-in 300ms ease; width:100%;height:100%;object-fit:cover}.gh-store-backdrop:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#02071255,transparent 58%),linear-gradient(0deg,#02061070,transparent 31%,transparent 81%,#02061045)}.ghd-tile-action .ghd-action{background:#25272d}.ghd-tile-accent .ghd-action{background:linear-gradient(135deg,#349be5,#0874cd)}.ghd-tile:active .ghd-action-icon{opacity:.8}@keyframes gh-store-art-in{from{opacity:0}to{opacity:1}}`}</style>
       <Focusable className={`ghd-scroller ${lowered ? "ghd-lowered" : ""}`} ref={scroller} data-game-hub={pickedApp?true:undefined} data-welcome-hub={welcomeSelected?true:undefined} data-expanded={expanded} flow-children="column">
         <div className="ghd-top-space" />
-        <TopRow recents={recents} goTab={goTab} onTopRow={onTopRow} />
+        <TopRow libraryNav={libraryNav} recents={recents} goTab={goTab} onTopRow={onTopRow} />
         {welcomeSelected&&<WelcomeHub onContentFocus={()=>{if(active){setExpanded(true);setLowered(false);}}} initialSettings={wallpaper} backgroundManaged onSettings={updateWallpaper} active={active} app={recents.find(a=>a.app_type!==APP_TYPE_SHORTCUT)} favorite={favorites[0]} back={()=>{toTop();focusControl(selectedEl.current);}}/>}
-        {!welcomeSelected&&<div className={`ghd-hero ${storeSelected?"ghd-store-hero":""}`}>
+        {!welcomeSelected&&!librarySelected&&<div className={`ghd-hero ${storeSelected?"ghd-store-hero":""}`}>
           {storeSelected?<StorePreview onHero={setStoreHero} onFocus={toTop}/>:<div className="gh-game-presentation" data-leaving={settled!==pick} onFocusCapture={()=>setSettled(pick)}><GameInfo descriptions={descriptions} presented={settled===pick} selected={pick} pick={pickedApp&&settled&&"app" in settled?settled:pick} onFocus={pickedApp?enterPlay:toTop} /></div>}
         </div>}
         {pickedApp&&summaryApp&&<div className="gh-home-secondary" data-leaving={!expanded&&settled!==pick} inert={!active||summaryApp.appid!==pickedApp.appid} onFocusCapture={()=>{if(active&&!expanded){setExpanded(true);setHubOpened(pickedApp.appid);}}}><GameDetail key={summaryApp.appid} app={summaryApp} homeFocus={focusGameControl} homeMode active={active&&expanded&&hubOpened===pickedApp.appid} back={playFocus}/></div>}
         {/* Legacy discovery rows must not enter the selected-game scroll/focus surface. */}
-        {!pickedApp&&!welcomeSelected&&<LowerRows favorites={favorites} installed={installed} goTab={goTab} onLowerRow={onLowerRow} />}
+        {!pickedApp&&!welcomeSelected&&!librarySelected&&<LowerRows favorites={favorites} installed={installed} goTab={goTab} onLowerRow={onLowerRow} />}
         <div className="ghd-bottom-space" />
       </Focusable>
     </>

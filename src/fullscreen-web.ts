@@ -23,10 +23,19 @@ export function openGameHubWeb(url:string,navigate:(url:string)=>unknown,windowO
 }
 export function restoreOriginalWeb(windowOwner:object|undefined){if(windowOwner)adapters.get(windowOwner)?.original();}
 /** Public browsing routes only. Unknown paths, query redirects and all account flows stay native. */
+export function profileEditorURL(raw:string):boolean {
+ try {
+  const u=new URL(raw);
+  return u.origin==='https://steamcommunity.com'&&!u.username&&!u.password&&
+   /^\/(?:my|id\/[a-zA-Z0-9_-]+|profiles\/\d+)\/edit(?:\/(?:info|avatar|background|miniprofile|theme|goldenprofile|favoritebadge|favoritegroup|settings|showcases))?\/?$/.test(u.pathname)&&
+   [...u.searchParams.keys()].every(k=>k==='l'||k==='snr');
+ } catch {return false;}
+}
 export function compatibleSteamPage(raw:unknown):boolean{
  if(typeof raw!=='string')return false;
  try{
   const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port)return false;
+  if(profileEditorURL(raw))return true;
   const path=decodeURIComponent(u.pathname).toLowerCase();
   if(/(?:login|logout|checkout|cart|account|payment|purchase|authorize|oauth|openid|steamguard|security|twofactor|agecheck|agegate|parental|warning|error|redirect|linkfilter|tradeoffer|\/edit)(?:[^a-z]|$)/.test(path))return false;
   for(const [key,value] of u.searchParams)if(/redirect|return|login|auth|token|url|checkout|payment/i.test(key)||/https?:|steam:/i.test(value))return false;
@@ -108,10 +117,11 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
     setCover(true);return;
    }
    if(waiting&&profileReady&&browser&&samePage(profileTarget,browser.URL)&&samePage(browser.DisplayURL,browser.URL)&&!browser.BIsLoadingURL())pendingProfile='';
-   const hide=!disposed&&!failed&&valid&&(session||profileEnabled()&&profile(browser?.URL||''))&&!recovery&&enabled()&&main.LocationPathName==='/steamweb'&&!main.IsAnyVRWindow()&&!main.GetShowingGlobalModal()&&main.MenuStore.GetOpenSideMenu()===0&&active.browser===browser&&!active.bExternal&&!!browser&&!blocked&&!browser.LoadErrorCode&&(((loaded||profileEnabled()&&profile(browser.URL))&&!browser.BIsLoadingURL()&&compatibleSteamPage(browser.URL)&&(samePage(secureURL,browser.URL)||!secureURL&&profileEnabled()&&profile(browser.URL))&&samePage(browser.DisplayURL,browser.URL))||(pendingProfile&&profile(pendingProfile)));
+   const editor=profileEnabled()&&profileEditorURL(browser?.URL||'');
+   const hide=!disposed&&!failed&&valid&&(session||editor||profileEnabled()&&profile(browser?.URL||''))&&!recovery&&enabled()&&main.LocationPathName==='/steamweb'&&!main.IsAnyVRWindow()&&!main.GetShowingGlobalModal()&&main.MenuStore.GetOpenSideMenu()===0&&active.browser===browser&&!active.bExternal&&!!browser&&!blocked&&!browser.LoadErrorCode&&(((loaded||editor||profileEnabled()&&profile(browser.URL))&&!browser.BIsLoadingURL()&&compatibleSteamPage(browser.URL)&&(samePage(secureURL,browser.URL)||!secureURL&&(editor||profileEnabled()&&profile(browser.URL)))&&samePage(browser.DisplayURL,browser.URL))||(pendingProfile&&profile(pendingProfile)));
    if(hide&&!held){header.IncrementHideHeader();held=true;}else if(!hide)release();
    const full=!!hide&&!storeSession()&&profileEnabled()&&profile(profileTarget||browser?.URL||'');
-   profileLayout(full,full&&(!profileReady||!!pendingProfile));
+   profileLayout(full||!!hide&&editor,!editor&&full&&(!profileReady||!!pendingProfile));
    doc.documentElement.toggleAttribute('data-gh-store-web',!!hide&&browser?.URL.startsWith('https://store.steampowered.com/')===true);
    if(cover&&Date.now()>=deadline&&!cover.querySelector('p')){
     const hint=doc.createElement('p');hint.textContent='Profile is taking longer to load. Press B to go back.';
@@ -156,6 +166,7 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
     return;
    }
    if(channel==='GameHubProfileReady'&&(!profileTarget||samePage(profileTarget,next.URL))&&!blocked&&typeof payload==='string'&&samePage(payload,next.URL)){profileTarget=next.URL;profileReady=true;profileFailed=false;refresh();return;}
+   if(channel==='GameHubTrophyProfile'&&!blocked){main.Navigate?.('/game-hub/trophies');return;}
    if(channel==='GameHubProfileStore'&&!blocked&&typeof payload==='string'&&/^[1-9]\d{0,9}$/.test(payload)&&Number(payload)<=0xffffffff){
     main.Navigate?.('/game-hub/store/'+payload);
     return;
@@ -204,6 +215,7 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   // Events revoke suppression immediately; this watchdog covers route/modal changes and API failures.
   cleanups.push(stopWatch);
   adapters.set(main,adapter);
+  if(profileEditorURL(browser?.URL||''))refresh();
  }catch{connected=false;failed=true;release();releaseBrowser();for(const stop of cleanups.splice(0))stop();}
  return adapter;
 }

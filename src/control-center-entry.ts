@@ -1,3 +1,4 @@
+import {recordCompat} from './runtime-compat';
 import {registerCenterDiagnostic} from './center-diagnostics';
 import {type PatchFunction,type PatchHandle} from './social-entry';
 import {focusControl} from './navigation';
@@ -96,7 +97,7 @@ export function createControlCenter(candidate:unknown,patch:PatchFunction,origin
 
    }
   }
- }catch{/* Native menu remains authoritative if the interface changes. */}
+ }catch{recordCompat('center-hook-failed');/* Native menu remains authoritative if the interface changes. */}
  return {
   diagnostic,
   subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};},getSnapshot:()=>open,

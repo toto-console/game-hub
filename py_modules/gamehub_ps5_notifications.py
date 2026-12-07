@@ -55,6 +55,15 @@ class Notifications:
         payload.update(theme="playstation", position="top-right", kind=kind,
                        duration_ms=6000 if kind == "achievement" else 5500,
                        sound_enabled=True, sound_volume=72, sound_path=str(SOUNDS / (cue + ".wav")))
+        if kind == "achievement":
+            payload["sound_enabled"] = notice.get("sound_enabled") is not False
+            if not payload["sound_enabled"]:
+                payload["sound_volume"] = 0
+            duration = notice.get("duration_ms")
+            if duration in (4000, 6000, 8000):
+                payload["duration_ms"] = duration
+            if notice.get("grade") in ("Platinum", "Gold", "Silver", "Bronze"):
+                payload["grade"] = notice["grade"]
         self.runtime.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.runtime) as temp:
             folder = Path(temp)

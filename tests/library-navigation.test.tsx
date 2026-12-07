@@ -9,7 +9,7 @@ vi.mock('../src/themedeck-adapter',()=>({useSoundtrackScope:vi.fn()}));
 vi.mock('../src/downloads-live',()=>({useDownloadsSnapshot:()=>({rows:[{appid:4,status:'Downloading',section:'active',percent:32}]})}));
 vi.mock('../src/game-action',()=>({gameAction:()=>({kind:'downloads'})}));
 vi.mock('../src/library-live',()=>({useLibraryRevision:()=>0}));
-vi.mock('../src/home/upstream/components',()=>({FOCUSED_CLASS:'ghd-focused',GameTile:({app,onActivate}:any)=><button className="ghd-tile" onClick={onActivate}>{app.display_name}</button>}));
+vi.mock('../src/home/upstream/components',()=>({Art:()=>null,FOCUSED_CLASS:'ghd-focused',GameTile:({app,onActivate}:any)=><button className="ghd-tile" onClick={onActivate}>{app.display_name}</button>}));
 vi.mock('../src/library-data',()=>({SHORTCUT:1073741824,lastPlayed:()=>0,isInstalled:(a:any)=>a.installed,readLibrary:()=>({ready:true,entries:fixture.apps,collections:[],favorites:[]})}));
 import {LibraryTab} from '../src/home/upstream/Library';
 const direction=(button:number)=>{let accepted=true;act(()=>{accepted=document.activeElement!.dispatchEvent(new CustomEvent('vgp_ondirection',{bubbles:true,cancelable:true,detail:{button,is_repeat:true}}));});return accepted;};
@@ -38,4 +38,56 @@ it('returns from a downloading game to its collection tile and scroll position',
  await waitFor(()=>expect(document.activeElement).toBe(tile));
  expect(grid.scrollTop).toBe(180);
  expect(home).not.toHaveBeenCalled();
+});
+
+it('keeps the Home tile focused during preview and enters the same collection grid',async()=>{
+ const back=vi.fn();
+ const view=render(<><button>Home library tile</button><LibraryTab initialView="home-collection" preview back={back}/></>);
+ const tile=view.getByText('Home library tile');
+ tile.focus();
+ await act(()=>new Promise(resolve=>setTimeout(resolve,50)));
+ expect(document.activeElement).toBe(tile);
+ expect(sessionStorage.getItem('game-hub.library.view.v1')).toBeNull();
+ const grid=view.container.querySelector('.ghl-grid');
+ const cover=grid?.firstElementChild;
+ expect(grid?.children.length).toBe(12);
+ expect(grid?.querySelector('button,[tabindex]')).toBeNull();
+ view.rerender(<><button>Home library tile</button><LibraryTab initialView="home-collection" back={back}/></>);
+ await waitFor(()=>expect(document.activeElement?.closest('.ghl-grid')).toBe(grid));
+ expect(grid?.firstElementChild).toBe(cover);
+});
+
+
+it('preserves the released collection position through the windowed preview',async()=>{
+ const back=vi.fn();
+ const library=(preview:boolean)=><LibraryTab initialView="home-collection" preview={preview} back={back}/>;
+ const view=render(library(false));
+ const grid=view.container.querySelector<HTMLElement>('.ghl-grid')!;
+ const tiles=grid.querySelectorAll<HTMLElement>('.ghd-tile');
+ await waitFor(()=>expect(document.activeElement).toBe(tiles[0]));
+ act(()=>{tiles[9].focus();grid.scrollTop=320;grid.dispatchEvent(new Event('scroll'));});
+ act(()=>tiles[9].dispatchEvent(new CustomEvent('vgp_oncancel',{bubbles:true,cancelable:true})));
+ expect(back).toHaveBeenCalledOnce();
+ view.rerender(library(true));
+ expect(grid.scrollTop).toBe(320);
+ view.rerender(library(false));
+ await waitFor(()=>expect(document.activeElement).toBe(grid.querySelectorAll('.ghd-tile')[9]));
+ expect(grid.scrollTop).toBe(320);
+});
+
+it('renders the last row after scrolling beyond the initial controller targets',async()=>{
+ const apps=fixture.apps;
+ fixture.apps=Array.from({length:117},(_,i)=>({appid:i+1,display_name:'Game '+i,app_type:1,installed:true}));
+ try{
+  const ui=render(<LibraryTab back={vi.fn()}/>);
+  const grid=ui.container.querySelector<HTMLElement>('.ghl-grid')!;
+  await waitFor(()=>expect(grid.querySelector('.ghd-tile')).toBeTruthy());
+  vi.spyOn(HTMLElement.prototype,'offsetTop','get').mockImplementation(function(this:HTMLElement){return this===grid.children[5]?100:0;});
+  Object.defineProperty(grid,'clientHeight',{value:300});
+  act(()=>{grid.scrollTop=2100;grid.dispatchEvent(new Event('scroll'));});
+  expect(grid.lastElementChild?.querySelector('.ghd-tile')).toBeTruthy();
+  expect(grid.firstElementChild?.querySelector('.ghd-tile')).toBeNull();
+  act(()=>{grid.scrollTop=0;grid.dispatchEvent(new Event('scroll'));});
+  expect(grid.firstElementChild?.querySelector('.ghd-tile')).toBeTruthy();
+ }finally{fixture.apps=apps;vi.restoreAllMocks();}
 });

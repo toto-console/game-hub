@@ -8,11 +8,16 @@ from urllib.parse import urlsplit, unquote
 import aiohttp
 
 
+EDITOR_PATH = re.compile(r'/(?:my|id/[a-zA-Z0-9_-]+|profiles/\d+)/edit(?:/(?:info|avatar|background|miniprofile|theme|goldenprofile|favoritebadge|favoritegroup|settings|showcases))?/?')
+
+
 def allowed_url(raw):
     try:
         u = urlsplit(raw)
         if u.scheme == 'https' and u.netloc == 'steamcommunity.com':
             from urllib.parse import parse_qs
+            if EDITOR_PATH.fullmatch(u.path):
+                return all(k in ('l', 'snr') for k in parse_qs(u.query, keep_blank_values=True))
             if re.fullmatch(r'/(?:id/[a-zA-Z0-9_-]+|profiles/\d+)/?', u.path):
                 return all(k in ('l','snr','insideModal') for k in parse_qs(u.query,keep_blank_values=True))
             return bool(re.fullmatch(r'/(?:my|id/[a-zA-Z0-9_-]+|profiles/\d+)/home/?', u.path)) and all(k in ('l', 'snr') for k in parse_qs(u.query, keep_blank_values=True))
@@ -39,6 +44,7 @@ class StoreAppearance:
         assets = Path(plugin_dir) / 'store-theme'
         self.css = (assets / 'native.css').read_text(encoding='utf-8') + '\n' + (assets / 'activity.css').read_text(encoding='utf-8') + '\n' + (assets / 'profile-achievements.css').read_text(encoding='utf-8') + '\n' + (assets / 'profile.css').read_text(encoding='utf-8')
         self.script = '\n'.join((assets / name).read_text(encoding='utf-8') for name in ('scroll-engine.js','focus-gloss.js','activity-navigation.js','profile-tabs.js','profile.js','document.js'))
+        self.editor_css = (assets / 'profile-editor.css').read_text(encoding='utf-8')
         self.lock = asyncio.Lock()
         self.revisions = {}
         self.requests = {}
@@ -161,7 +167,7 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
                             continue
                         try:
                             await self.stop_preload(target_id)
-                            await self.evaluate(session, endpoint, 'window.__gameHubStoreAppearance?.dispose(); true')
+                            await self.evaluate(session, endpoint, "document.getElementById('gh-editor-style')?.remove(); window.__gameHubStoreAppearance?.dispose(); true")
                             self.owned.pop(target_id, None)
                         except Exception:
                             pass  # Retry cleanup on the next request if the renderer still exists.
@@ -181,6 +187,12 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
                         endpoint = target.get('webSocketDebuggerUrl', '')
                         # Recheck the actual renderer location; a target can navigate after enumeration.
                         expression = '(()=>{if(location.href.split("#")[0]!==' + json.dumps(document_url(url)) + ')return {applied:false,reason:"Store navigation changed"};\n' + self.script + '\nreturn installGameHubStore(' + json.dumps(opts) + ',' + json.dumps(self.css) + ');})()'
+                        if EDITOR_PATH.fullmatch(urlsplit(url).path):
+                            # Style Steam's live controls in place, including React category changes.
+                            expression = ("(()=>{if(location.href.split('#')[0]!==" + json.dumps(document_url(url))
+                                          + "||!document.head)return {applied:false};let s=document.getElementById('gh-editor-style');"
+                                          + "if(!s){s=document.createElement('style');s.id='gh-editor-style';document.head.append(s)}"
+                                          + "s.textContent=" + json.dumps(self.editor_css) + ";return {applied:true,reason:'Profile editor styled'};})()")
                         result = await self.evaluate(session, endpoint, expression) or result
                         if result.get('applied'):
                             self.owned[target['id']] = endpoint

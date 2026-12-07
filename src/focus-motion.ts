@@ -44,6 +44,9 @@ export const focusMotionCSS=`
 #game-hub-control-center[data-gh-focus-scope] .gcc-dock-label{opacity:0;transform:translate(-50%,5px);transition:opacity 180ms ease,transform 180ms ease;max-width:15vw;overflow:hidden;text-overflow:ellipsis}
 #game-hub-control-center[data-gh-focus-scope] .gcc-dock-item[data-gh-focus] .gcc-dock-label{opacity:1;transform:translate(-50%,0)}
 #game-hub-control-center[data-gh-focus-scope] :is(.gcc-utility,.gcc-setting-row)[data-gh-focus]{border-radius:5px!important;outline-offset:-2px!important;background-color:#d8eaff12!important}
+#game-hub-control-center .gcc-dock-item>.gcc-start-glyph{position:absolute;top:-12%;right:-12%;z-index:5;width:38%!important;height:38%!important;fill:#15171d;stroke:white;stroke-width:1.7;opacity:0;transition:opacity 200ms ease;pointer-events:none}
+#game-hub-control-center .gcc-dock-item:is(:hover,:focus-visible,.gpfocus,[data-gh-focus])>.gcc-start-glyph{opacity:1}
+#game-hub-control-center:has(.ga-carousel:not([inert]) .ga-game:hover) .ga-options-hint{opacity:1}
 #game-hub-control-center .ga-options-hint{opacity:0;transition:opacity 180ms ease;bottom:calc(var(--gh-footer-clearance,0px) + 44px)!important}
 #game-hub-control-center[data-gh-hint="Options"] .ga-options-hint,#game-hub-control-center[data-gh-hint="Details"] .ga-options-hint{opacity:1}
 #game-hub-control-center .ga-options-hint::after{content:attr(data-label)}
