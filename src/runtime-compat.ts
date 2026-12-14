@@ -3,9 +3,9 @@ import {createElement,isValidElement} from 'react';
 type SteamWindow = {BrowserWindow?:{document?:Document}};
 export function windowForDocument<T extends SteamWindow>(store:{SteamUIWindows?:T[];GamepadUIMainWindowInstance?:T}|undefined,doc?:Document){
  if(!doc)return;
- const main=store?.GamepadUIMainWindowInstance;
- if(main?.BrowserWindow?.document===doc)return main;
- return store?.SteamUIWindows?.find?.(w=>w?.BrowserWindow?.document===doc);
+ const main=optional(()=>store?.GamepadUIMainWindowInstance);
+ if(optional(()=>main?.BrowserWindow?.document)===doc)return main;
+ return optional(()=>store?.SteamUIWindows?.find?.(w=>optional(()=>w?.BrowserWindow?.document)===doc));
 }
 type Lookup=(match:(value:any)=>boolean)=>unknown;
 export function libraryMenuComponent(modern?:Lookup,legacy?:Lookup){
@@ -62,3 +62,32 @@ export type CompatEvent='initializing'|'main-ready'|'overlay-ready'|'route-nativ
 const events:{event:CompatEvent;at:number}[]=[];
 export function recordCompat(event:CompatEvent){events.push({event,at:Date.now()});if(events.length>48)events.shift();}
 export function recentCompat(){return events.slice();}
+
+/** A scope can contain getters for exports that have not initialized yet. */
+export function steamExport(match:(v:any)=>boolean,legacy?:Lookup,host:any=window):any{
+ const accepts=(v:unknown)=>{try{return !!v&&!!match(v)}catch{return false}};
+ for(const resolve of [()=>host.DFL?.findModuleScopeByVar?.(accepts),()=>legacy?.(accepts)]){
+  try{
+   const scope=resolve();
+   if(accepts(scope))return scope;
+   if(scope&&typeof scope==='object')for(const key of Object.keys(scope)){
+    try{const value=(scope as any)[key];if(accepts(value))return value;}catch{/* Try the next export. */}
+   }
+  }catch{/* Another resolver may already be ready. */}
+ }
+}
+export function optional<T>(read:()=>T):T|undefined{try{return read()}catch{return undefined}}
+export function capabilities(h:any){
+ const has=(read:()=>unknown)=>typeof optional(read)==='function';
+ const beta=optional(()=>h.settingsStore.settings.bIsInClientBeta);
+ return {steamChannel:beta===true?'beta':beta===false?'stable':'unknown',
+  capabilities:{
+   scopes:has(()=>h.DFL.findModuleScopeByVar),exports:has(()=>h.DFL.findModuleExport),
+   backend:has(()=>h.DeckyBackend.call),menu:has(()=>h.DFL.Router.WindowStore.GamepadUIMainWindowInstance.MenuStore.OpenSideMenu),
+   overlays:has(()=>h.DFL.Router.WindowStore.GetOverlayInstances),raiseGame:has(()=>h.SteamClient.Apps.RaiseWindowForGame),
+   navigation:has(()=>h.FocusNavController.DispatchVirtualButtonClick),gamepads:has(()=>h.navigator.getGamepads),
+   audioLoader:optional(()=>h.DeckyPluginLoader.plugins.some((p:any)=>p.name==='Audio Loader'&&typeof p.onDismount==='function'))===true,
+   blur:optional(()=>h.CSS.supports('backdrop-filter','blur(1px)'))===true,
+   resize:has(()=>h.ResizeObserver)
+  }};
+}

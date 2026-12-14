@@ -13,3 +13,7 @@ writeFileSync('store-theme/profile-achievements.css',achievement.slice(achieveme
 const engine=readFileSync('src/home/scroll-engine.ts','utf8').replaceAll('export function','function');
 const motion=readFileSync('src/home/console-motion.ts','utf8').split('export const homeSequence')[0].replace('export const','const');
 writeFileSync('store-theme/scroll-engine.js',ts.transpileModule(motion+engine,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText);
+
+// Bundle only the ledger calculations needed by the Community profile renderer.
+import {buildSync} from 'esbuild';
+buildSync({stdin:{contents:"export {gradeFor, levelFor, trophyXP} from './src/trophy-ledger';",resolveDir:process.cwd()},bundle:true,format:'iife',globalName:'GameHubTrophyRules',outfile:'store-theme/trophy-rules.js'});

@@ -9,8 +9,9 @@ import {FriendsGlyph} from './HomeIcons';
 import {readSteamFriends,type Friend} from '../model';
 import {friendsPlaying} from './home-hub-data';
 
-function usePlayers(appid:number,enabled:boolean){
+export function usePlayers(appid:number,enabled:boolean){
  const [players,setPlayers]=useState<Friend[]>([]);
+ const [count,setCount]=useState<number>();
  const [empty,setEmpty]=useState('Loading friends…');
  useEffect(()=>{
   if(!enabled)return;
@@ -19,6 +20,7 @@ function usePlayers(appid:number,enabled:boolean){
    if(!live)return;
    const current=new Set(friendsPlaying(window,appid).friends.map(f=>f.id));
    const snapshot=readSteamFriends(window);
+   setCount(ids?new Set([...current,...ids]).size:undefined);
    const list=snapshot.kind==='ready'?snapshot.friends.filter(f=>current.has(f.id)||ids?.has(f.id)):[];
    const rank=(f:Friend)=>current.has(f.id)?0:f.state==='offline'?2:1;
    list.sort((a,b)=>rank(a)-rank(b));setPlayers(list);
@@ -28,7 +30,7 @@ function usePlayers(appid:number,enabled:boolean){
    .then(result=>{if(Array.isArray(result))ids=new Set(result.map(String))}).catch(()=>{}).finally(refresh);
   const timer=setInterval(refresh,5000);return()=>{live=false;clearInterval(timer)};
  },[enabled,appid]);
- return {players,empty};
+ return {players,empty,count};
 }
 export function FriendsWhoPlay({appid,active}:{appid:number;active:boolean}){
  const title=useRef<HTMLSpanElement>(null);
@@ -38,28 +40,28 @@ export function FriendsWhoPlay({appid,active}:{appid:number;active:boolean}){
   const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting));
   observer.observe(title.current);return()=>observer.disconnect();
  },[]);
- const {players,empty}=usePlayers(appid,active||visible);
+ const {players,empty,count}=usePlayers(appid,active||visible);
  return <><span ref={title} className="gh-summary-heading"><FriendsGlyph/>Friends who Play this Game
- <span className="gh-summary-count" title="Online friends who play"><i/>{players.filter(f=>f.state!=='offline').length}</span></span>
+ <span className="gh-summary-count" aria-label={count==null?"Online friends who play":count+" friends who play, "+players.filter(f=>f.state!=='offline').length+" online"} title="Online friends who play"><i/>{players.filter(f=>f.state!=='offline').length}</span></span>
  <span className="gh-friends-faces">{players.slice(0,7).map(f=><span className="gh-friend-face" key={f.id} title={f.name}>
  {f.avatar?<img src={f.avatar} alt={f.name}/>:f.name.slice(0,1)}</span>)}{!players.length&&<small>{empty}</small>}</span></>;
 }
 
-export function openFriendsWhoPlay(app:App,anchor:HTMLElement|null,friendId?:string){
+export function openFriendsWhoPlay(app:Pick<App,'appid'|'display_name'>,anchor:HTMLElement|null,friendId?:string,fromHome=true){
  const close=()=>{
   handle.Close();
   requestAnimationFrame(()=>{if(anchor?.isConnected)focusControl(anchor);});
  };
  const handle=showModal(<ModalRoot className="gh-friends-modal" bHideCloseIcon onCancel={close}>
   <GameFriendsList app={app} close={close} initialFriend={friendId} open={id=>{
-   rememberHomeHub(app.appid,true,id);
+   if(fromHome)rememberHomeHub(app.appid,true,id);
    handle.Close();
    openGameHubWeb(`https://steamcommunity.com/profiles/${id}`,url=>Navigation.NavigateToSteamWeb(url));
   }}/>
  </ModalRoot>,anchor?.ownerDocument.defaultView??window,{bNeverPopOut:true,bHideActionIcons:true,strTitle:'Friends who play this game'});
 }
 
-function GameFriendsList({app,close,open,initialFriend}:{app:App;close:()=>void;open:(id:string)=>void;initialFriend?:string}){
+function GameFriendsList({app,close,open,initialFriend}:{app:Pick<App,'appid'|'display_name'>;close:()=>void;open:(id:string)=>void;initialFriend?:string}){
  const {players,empty}=usePlayers(app.appid,true);
  const list=useRef<HTMLDivElement>(null),focused=useRef(false);
  useEffect(()=>{

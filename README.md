@@ -1,3 +1,5 @@
+**0.13.4-beta.1 is a local test candidate.** Read the [compatibility and rollback guide](docs/compatibility-0134.md) before testing. The older links below are historical.
+
 ## Game Hub downloads · 0.13.2
 
 Choose the ZIP for your Steam installation. Install it with Decky’s **Install Plugin from ZIP** option.

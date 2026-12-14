@@ -1,5 +1,8 @@
+import {BackgroundSettings} from './BackgroundSettings';
+import {useBackground,backgroundColors} from './background';
 import {LoadingSurface} from './LoadingSurface';
 import {FriendActivity} from './FriendActivity';
+import {FriendTrophies} from './FriendTrophies';
 import {PlayerBio} from './PlayerBio';
 import {LanguageSettings} from './LanguageSettings';
 import {T} from "./i18n";
@@ -56,6 +59,8 @@ function Avatar({friend}:{friend:Friend}) {
 export function Panel({bridge,controls,settings,setSettings,onBack,preview,initialTab,entryRequest}:Props) {
 
   const {Button,Group}=controls;
+  const appearance=useBackground();
+  const palette=backgroundColors(appearance.value);
 
   const [conversation,setConversation]=useProfileState<string|undefined>("Panel:[conversation,setConversation]",entryRequest?.conversation);
   const [partyGroup,setPartyGroup]=useProfileState<string>("Panel:[partyGroup,setPartyGroup]");
@@ -120,7 +125,7 @@ export function Panel({bridge,controls,settings,setSettings,onBack,preview,initi
 
   const toggle=(key:keyof Settings)=>setSettings({...settings,[key]:!settings[key]});
 
-  const settingsView=<div className="gbs-panel gbs-settings"><LanguageSettings controls={controls}/><h2><T text="Make yourself at home"/></h2>{([
+  const settingsView=<div className="gbs-panel gbs-settings"><BackgroundSettings controls={controls} {...appearance}/><LanguageSettings controls={controls}/><h2><T text="Make yourself at home"/></h2>{([
 
     ['enabled','Enable Game Hub','Show this social panel.'],['friendsEntry','Open from Friends & Chat','Open Game Hub from Steam’s social menu entry.'],['liveFriends','Read Steam friends · experimental','Read loaded names, presence and avatars on this device.'],
 
@@ -128,9 +133,9 @@ export function Panel({bridge,controls,settings,setSettings,onBack,preview,initi
 
   ] as [keyof Settings,string,string][]).map(([key,label,hint])=><Button key={key} className="gbs-button gbs-setting" aria-pressed={settings[key]} onClick={()=>toggle(key)}><span><T text={label}/><small><T text={hint}/></small></span><span className="gbs-switch">{settings[key]?<T text="ON"/>:<T text="OFF"/>}</span></Button>)}<p className="gbs-note">Only preferences are saved. Friends and messages are never saved by this plugin. Native voice, messaging and notifications remain under Steam’s control.</p></div>;
 
-  return <div className="gbs-root gbs-room" style={{...ambientVariables,...findPlayersVariables}} data-discovery={activeTab==='Search for Players'||activeTab==='Friend Requests'} data-motion={settings.motion} data-ambient={settings.ambientLight} ref={root}>
+  return <div className="gbs-root gbs-room" style={{...ambientVariables,...findPlayersVariables}} data-custom-background={appearance.value.name==='Custom'} data-light={palette.light} data-friends={activeTab==='Friends'&&settings.enabled} data-discovery={activeTab==='Search for Players'||activeTab==='Friend Requests'} data-motion={settings.motion} data-ambient={settings.ambientLight} ref={root}>
 
-    <style>{css}{findPlayersCSS}{focusMotionCSS}</style><div className="gbs-ambient" aria-hidden="true"/><div className="gbs-discovery-background" aria-hidden="true"/><Group className="gbs-shell">
+    <style>{css}{findPlayersCSS}{focusMotionCSS}</style><div className="gbs-room-background" aria-hidden="true" style={{backgroundColor:palette.base,color:palette.glow}}/><Group className="gbs-shell">
 
       {!(activeTab==='Messages'&&threadOpen)&&<><header className="gbs-top"><div><h1>Game Hub</h1></div>{preview&&<span className="gbs-badge">DESIGN PREVIEW · FICTIONAL DATA</span>}</header>
 
@@ -143,7 +148,7 @@ export function Panel({bridge,controls,settings,setSettings,onBack,preview,initi
 
       {!settings.liveFriends ? <div className="gbs-empty"><div className="gbs-symbol" aria-hidden="true">♧</div><h2>A place for your people</h2><p>Enable the experimental read-only connection to see friends loaded by Steam.</p><Button className="gbs-button gbs-primary" onClick={()=>toggle('liveFriends')}>Enable Steam friends</Button><p className="gbs-note">Names, status and avatars stay on this device.</p></div> : friends.length ? <Group className="gbs-list">{friends.slice(0,limit).map(f=><Button key={f.id} className="gbs-button gbs-friend" aria-pressed={f.id===friend?.id} onClick={()=>setSelected(f.id)}><Avatar friend={f}/><span className="gbs-person" data-friend-id={f.id}><strong>{f.name}</strong><FriendActivity friend={f}/></span><span className="gbs-chevron" aria-hidden="true">›</span></Button>)}{friends.length>limit&&<Button className="gbs-button" onClick={()=>setLimit(n=>n+40)}>Show more friends</Button>}</Group> : <div className="gbs-empty" role="status"><h2>{snapshot.kind==='unavailable'?'Steam connection unavailable':'Waiting for your friends'}</h2>{snapshot.kind==='loading'?<LoadingSurface label={snapshot.detail||'Loading friends'}/>:<p>{snapshot.detail}</p>}<Button className="gbs-button" onClick={native}>Open native chat</Button></div>}</section>
 
-      <section className="gbs-panel gbs-detail" aria-label="Selected friend">{friend&&<MiniProfile key={friend.id} id={friend.id} motion={settings.motion}/>} {friend ? <><Avatar friend={friend}/><h2>{friend.name}</h2><span className="gbs-badge">{friend.state==='playing'?'In game':friend.state}</span><p>{friend.game || 'Stay close, even between games.'}</p><Group className="gbs-actions" horizontal><Button className="gbs-button gbs-primary" onClick={()=>{if(bridge.messages&&settings.messages){try{messageParent.current='Friends';setConversation(bridge.messages.friend(friend.id));setTab('Messages');}catch{setError('Steam messaging is unavailable. Try again after Steam connects.');}}else native();}}>{bridge.messages&&settings.messages?<T text="Message"/>:'Open native chat'}</Button>{bridge.voice&&settings.party&&<Button className="gbs-button" onClick={()=>act(()=>{bridge.voice!.start(friend.id);setTab('Party');})}>Start voice chat</Button>}<Button className="gbs-button" onClick={()=>act(()=>bridge.openProfile(friend.id))}><T text="View profile"/></Button></Group><p className="gbs-note">Send a message to {friend.name} or view their Steam profile.</p></> : <><div className="gbs-symbol" aria-hidden="true">◇</div><h2>Good games. Better company.</h2><p>Choose a friend to see their activity and open their Steam profile.</p><Button className="gbs-button" onClick={native}>Open native chat</Button></>}{friend?<PlayerBio key={'bio:'+friend.id} id={friend.id} Button={Button}/>:snapshot.kind!=='ready'&&<p className="gbs-note" role="status">{settings.liveFriends&&snapshot.detail}</p>}</section></div>
+      <section className="gbs-panel gbs-detail" aria-label="Selected friend">{friend&&<MiniProfile key={friend.id} id={friend.id} motion={settings.motion}/>} {friend ? <><Avatar friend={friend}/><h2>{friend.name}</h2><FriendTrophies key={friend.id} id={friend.id}/><span className="gbs-badge">{friend.state==='playing'?'In game':friend.state}</span><p>{friend.game || 'Stay close, even between games.'}</p><Group className="gbs-actions" horizontal><Button className="gbs-button gbs-primary" onClick={()=>{if(bridge.messages&&settings.messages){try{messageParent.current='Friends';setConversation(bridge.messages.friend(friend.id));setTab('Messages');}catch{setError('Steam messaging is unavailable. Try again after Steam connects.');}}else native();}}>{bridge.messages&&settings.messages?<T text="Message"/>:'Open native chat'}</Button>{bridge.voice&&settings.party&&<Button className="gbs-button" onClick={()=>act(()=>{bridge.voice!.start(friend.id);setTab('Party');})}>Start voice chat</Button>}<Button className="gbs-button" onClick={()=>act(()=>bridge.openProfile(friend.id))}><T text="View profile"/></Button></Group><p className="gbs-note">Send a message to {friend.name} or view their Steam profile.</p></> : <><div className="gbs-symbol" aria-hidden="true">◇</div><h2>Good games. Better company.</h2><p>Choose a friend to see their activity and open their Steam profile.</p><Button className="gbs-button" onClick={native}>Open native chat</Button></>}{friend?<PlayerBio key={'bio:'+friend.id} id={friend.id} Button={Button}/>:snapshot.kind!=='ready'&&<p className="gbs-note" role="status">{settings.liveFriends&&snapshot.detail}</p>}</section></div>
 
       : activeTab==='Messages' ? <Messages onParty={id=>{setPartyGroup(id);setTab('Party');}} bridge={bridge} controls={controls} initial={conversation} native={native} memory={messageMemory.current} onThread={setThreadOpen} registerBack={fn=>{childBack.current=fn;}} onParent={()=>setTab(messageParent.current)} onInitialUsed={()=>setConversation(undefined)}/>
 

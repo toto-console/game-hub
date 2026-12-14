@@ -28,7 +28,7 @@ export function GiftMenu({id,title,art,offers,anchor,info,close,checkout}:{id:nu
  const back=()=>{if(lock.current)return;if(step==='review')setStep('details');else if(step==='details')setStep('friends');else if(step==='friends')setStep('menu');else close();};
  const action=(text:string,fn:()=>void,active=false)=><StoreAction key={text} className={'cs-control '+(active?'active':'')} aria-label={text} focusClassName="cs-focus" onActivate={fn}>{text}</StoreAction>;
  const send=async()=>{if(!friend||lock.current)return;lock.current=true;setBusy(true);fail('');try{await prepareGift(id,offer,friend,message,account.current);if(mounted.current){close();checkout();}}catch(e){if(mounted.current)fail(e instanceof Error?e.message:'Steam could not prepare the gift.');}finally{lock.current=false;if(mounted.current)setBusy(false)}};
- return <div className={'cs-viewer cs-gift '+(step==='menu'?'cs-gift-menu':'')} role="dialog" aria-modal="true" aria-label="Gift a Friend" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();back()}}}
+ return <div className={'cs-viewer cs-gift '+(step==='menu'?'cs-gift-menu':'')} role="dialog" aria-modal="true" aria-label={step==='menu'?'More options':'Gift a Friend'} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();back()}}}
  ref={node=>{root.current=node;if(node)(node as any).onGiftBack=back;}}>
  <div className="cs-gift-panel">{step==='menu'?<>{offers.length>0&&action('Gift a Friend',()=>{read(readSteamFriends(window));setStep('friends')})}{action('Steam product information',info)}{action('Cancel',close)}</>:<>
  {art&&<img className="cs-gift-art" src={art} alt=""/>}<h2>{title}</h2><p>{offer?.purchase_option_name}　{offer?.formatted_final_price}</p>

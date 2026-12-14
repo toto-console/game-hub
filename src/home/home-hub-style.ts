@@ -18,7 +18,7 @@ export const homeHubCSS=`
 .ghd-scroller[data-game-hub] .ghd-hero{height:56vh;padding-bottom:6vh;transition:opacity 250ms ease}
 .ghd-scroller[data-game-hub][data-expanded=true] .ghd-hero{height:56vh;padding-bottom:6vh}
 .ghd-scroller[data-game-hub][data-expanded=true] .ghd-home-row{opacity:0;pointer-events:none;animation:none}
-.ghd-scroller[data-game-hub] .ghd-buttons .ghd-button.ghd-focused,.ghd-scroller[data-game-hub] .ghd-buttons .ghd-button:focus{background:#f9fbff!important;color:#15171a!important;outline:1px solid #fff;outline-offset:3px;box-shadow:0 0 12px #ffffff30;transform:none}
+.ghd-scroller[data-game-hub] .ghd-buttons .ghd-button.ghd-focused,.ghd-scroller[data-game-hub] .ghd-buttons .ghd-button:focus{background:linear-gradient(145deg,#727881bb,#242c38ce 48%,#363942bb)!important;color:white!important;outline:1px solid #fff;outline-offset:2px;box-shadow:0 0 9px #ffffff28;transform:none!important}
 .ghd-scroller[data-game-hub] .ghd-hero .ghd-trophy{display:none}
 .gh-home-details.gh-detail{position:relative;inset:auto;z-index:auto;background:transparent;isolation:auto;opacity:1;transition:opacity 280ms ease,transform 280ms ease}
 .ghd-scroller[data-expanded=false] .gh-home-details .gh-detail-main>:not(.gh-home-summary){visibility:hidden}
@@ -81,5 +81,27 @@ export const homeHubCSS=`
   10%,78%{opacity:1;translate:0 0}
   100%{opacity:0;translate:0 -1.8vh}
  }
+}
+
+.ghd-info[data-activity=true]{padding-left:3vw}
+.gh-activity-copy{color:#f6f7fa;text-shadow:0 2px 8px #000,0 0 24px #000a;width:max-content;max-width:64vw;font-weight:400}
+.gh-activity-type{display:inline-block;border:1px solid #ffffff85;background:#080c144d;padding:.28vh .46vh;font-size:1.8vh;line-height:1.28}
+.gh-activity-title{margin:.95vh 0 .5vh;font-size:4.05vh;line-height:1.21;font-weight:400;letter-spacing:-.025em}
+.gh-activity-line{font-size:2.65vh;line-height:1.3;color:#e7e9ef;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.gh-activity-link{margin-top:.65vh;width:max-content}
+.gh-activity-link .ghd-button{min-width:0;height:3.3vh;padding:0;background:none;border-radius:.3vh;font-size:2.15vh;font-weight:500;color:white;justify-content:flex-start}
+.gh-activity-link .ghd-button:is(:focus,.ghd-focused){outline:1px solid #fff;outline-offset:.45vh;background:#10151d66;color:white;transform:none}
+.gh-activity-link .ghd-button:after{display:none}
+.ghd-info[data-activity=true] .ghd-buttons{margin-top:5.2vh}
+.ghd-info[data-activity=true] .ghd-buttons .ghd-button{background:#22262dd9;height:7vh;font-size:2.36vh;font-weight:600;transform:none!important}
+.ghd-info[data-activity=true] .ghd-buttons .ghd-button-round{width:7vh}
+.ghd-info[data-activity=true] .gh-primary-action .ghd-button{min-width:26vw}
+.ghd-info[data-activity=true] .gh-home-game-stats{transform:none;gap:1vw}
+.ghd-info[data-activity=true] .gh-home-game-stats>span{font-size:2vh;height:4.6vh;background:#06080bbe;border-radius:1vh}
+.gh-home-summary .gh-friend-face+.gh-friend-face{margin-left:-.74vw;box-shadow:0 0 0 2px #11141a}
+@media(prefers-reduced-motion:no-preference){
+ .gh-game-presentation[data-leaving=false] .gh-activity-copy>*{animation:gh-content-arrive ${homeSequence.reveal}ms ${homeSequence.glide} backwards}
+ .gh-game-presentation[data-leaving=false] .gh-activity-copy>:is(.gh-activity-line,.gh-activity-link){animation-delay:${homeSequence.textLag}ms}
+ .gh-game-presentation:focus-within .gh-activity-copy>*{animation:none!important}
 }
 `;

@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type MutableRefObject} from 'react';
 import {browsePage,hideOwned,setHideOwned,type BrowseView,type BrowseResult} from './browse-data';
 import {StoreAction} from './StoreAction';
-import {StoreCover} from './StoreCover';
+import {StoreTile} from './StoreTile';
 import {focusControl} from '../navigation';
 
 export type BrowseFrame={view:BrowseView;page:number;selected:number;top:number;result?:BrowseResult};
@@ -54,7 +54,7 @@ export function BrowseCatalog({name,active,backHandler,leave,open,web,buy,frames
   else if(entry.view)setStack(s=>[...s,frame(entry.view!)]);
   else if(entry.path)web(entry.path);
  }}>
- {entry.appid&&<div className="cs-browse-art"><StoreCover id={entry.appid} name={entry.label} capsule={entry.image} eager={i<5}/></div>}
+ {entry.appid&&<div className="cs-browse-art"><StoreTile item={{id:entry.appid,name:entry.label,image:entry.image}} eager={i<5}/></div>}
  <strong>{entry.label}</strong>{entry.detail&&<small>{entry.detail}</small>}
  </StoreAction>)}</div>}
  </section>;

@@ -44,3 +44,12 @@ it('handles Home after the splash and after Big Picture creates a new window',as
   expect(second.m_history.replace).toHaveBeenCalledWith('/game-hub/home');
  }finally{stop();Reflect.deleteProperty(Router,'WindowStore');}
 });
+
+it('isolates a rejected route and only removes routes it successfully registered',()=>{
+ vi.clearAllMocks();vi.useFakeTimers();
+ api.addRoute.mockImplementationOnce(()=>{throw Error('missing route')});
+ api.load.mockResolvedValue({active:false,dashboard:{}});
+ const stop=startHomeModule();
+ expect(api.addRoute).toHaveBeenCalledWith('/game-hub/home',expect.any(Function),expect.anything());
+ stop();expect(api.removeRoute).not.toHaveBeenCalledWith(api.addRoute.mock.calls[0][0]);
+});

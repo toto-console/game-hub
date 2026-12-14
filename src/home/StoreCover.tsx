@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {fetchNoCors} from '@decky/api';
+import {callable} from '@decky/api';
 import {decky} from '../decky-adapter';
 
 type Cover = {single?:string};
@@ -29,7 +29,7 @@ function rememberSquare(id:number,url:string){
  index.set(id,{url,expires:Date.now()+7*86400000});
  try{localStorage.setItem(storageKey,JSON.stringify([...index]));}catch{}
 }
-function savedSquare(id:number){
+export function savedSquare(id:number){
  const item=squareIndex().get(id);
  return item&&item.expires>Date.now()?item.url:undefined;
 }
@@ -44,7 +44,7 @@ async function decoded(url?:string){
 const square = (image?:HTMLImageElement) => !!image && image.naturalWidth === image.naturalHeight && image.naturalWidth >= 200;
 const titleKey = (s:string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 
-function customCovers(id:number):string[]{
+export function customCovers(id:number):string[]{
  try{
   const store=(window as any).appStore;
   const app=store?.GetAppOverviewByAppID(id);
@@ -54,26 +54,18 @@ function customCovers(id:number):string[]{
  }catch{return [];}
 }
 
+export async function gridSquare(id:number):Promise<string|undefined>{
+ try{
+  const result=await callable<[number],string>('store_square')(id);
+  if(/^https:\/\/cdn2\.steamgriddb\.com\/grid\/[a-z0-9_-]+\.(png|jpg|webp)$/i.test(result))return result;
+ }catch{/* A square provider is optional. */}
+}
 async function playhubSquare(id:number,name:string){
+ const grid=await gridSquare(id);
+ if(grid)return grid;
  const backend=(window as any).DeckyBackend;
  if(!backend || !decky()?.plugins?.some(p=>p.name==='Playhub Artworks' && typeof p.onDismount==='function'))return;
  const call=(method:string,...args:unknown[])=>backend.call('loader/call_plugin_method','Playhub Artworks',method,...args);
- try{
-  const token=await call('get_steamgriddb_api_key');
-  if(typeof token==='string' && token.trim() && Number.isSafeInteger(id) && id>0){
-   const response=await fetchNoCors(`https://www.steamgriddb.com/api/v2/grids/steam/${id}?dimensions=1024x1024,512x512&nsfw=false&humor=false&epilepsy=false`,{
-    headers:{Authorization:'Bearer '+token.trim()},signal:AbortSignal.timeout(6000)
-   });
-   if(response.ok){
-    const {data}=await response.json();
-    for(const item of Array.isArray(data)?data.slice(0,3):[]){
-     if(typeof item?.url!=='string' || !item.url.startsWith('https://cdn2.steamgriddb.com/'))continue;
-     const img=await decoded(item.url);
-     if(square(img))return img!.src;
-    }
-   }
-  }
- }catch{/* Other Playhub sources can still provide a cover. */}
  for(const provider of ['xbox','playstation']){
   try{
    const games=await call('search_provider_games',provider,name,6);
@@ -181,7 +173,7 @@ export function profileCover(id:number,name:string):Promise<string|undefined>{
  });
 }
 
-export function StoreCover({id,name,capsule,eager=false}:{id:number;name:string;capsule?:string;eager?:boolean}){
+export function StoreCover({id,name,capsule,portrait,eager=false}:{id:number;name:string;capsule?:string;portrait?:string;eager?:boolean}){
  const root=useRef<HTMLDivElement>(null);
  const key=JSON.stringify([id,name,capsule]);
  const [result,setResult]=useState<{key:string;cover:Cover}>();
@@ -203,15 +195,16 @@ export function StoreCover({id,name,capsule,eager=false}:{id:number;name:string;
  },[key,id,name,capsule]);
  // The catalog image can paint while optional square artwork is being searched.
  return <div ref={root} className="cs-cover">
-  <CoverImage eager={eager} key={key} name={name} preferred={cover?.single||savedSquare(id)} capsule={capsule} id={id}/>
+  <CoverImage portrait={portrait} eager={eager} key={key} name={name} preferred={cover?.single||savedSquare(id)} capsule={capsule} id={id}/>
  </div>;
 }
 
-function CoverImage({name,preferred,capsule,id,eager}:{eager:boolean;name:string;preferred?:string;capsule?:string;id:number}){
+function CoverImage({name,preferred,capsule,id,eager,portrait}:{portrait?:string;eager:boolean;name:string;preferred?:string;capsule?:string;id:number}){
  const [failed,setFailed]=useState<string[]>([]);
  const header=`https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`;
- const src=[preferred,capsule,header].find(url=>url&&!failed.includes(url));
+ const src=[preferred!==capsule?preferred:undefined,portrait,capsule,header].find(url=>url&&!failed.includes(url));
  if(!src)return <b>{name}</b>;
  return <img className="cs-capsule" src={src} loading={eager?"eager":"lazy"} decoding="async" alt=""
+  onLoad={e=>{const img=e.currentTarget;img.dataset.wide=String(img.naturalWidth>img.naturalHeight*1.35);img.parentElement!.style.backgroundImage=img.dataset.wide==="true"?"url("+JSON.stringify(img.src)+")":""}}
   onError={()=>setFailed(previous=>previous.includes(src)?previous:[...previous,src])}/>;
 }

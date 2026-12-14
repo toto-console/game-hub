@@ -1,16 +1,16 @@
 import type {WebWindow} from './fullscreen-web';
-import {compatibleSteamPage,profileEditorURL} from './fullscreen-web';
+import {compatibleSteamPage,profileEditorURL,sameEditor} from './fullscreen-web';
 import type {Settings} from './settings';
 import type {PatchFunction} from './social-entry';
 
-export type StoreOptions={enabled:boolean;backgrounds:boolean;gloss:boolean;motion:boolean;subtle:boolean;owner?:string};
+export type StoreOptions={enabled:boolean;backgrounds:boolean;gloss:boolean;motion:boolean;subtle:boolean;shoulders?:string;owner?:string};
 export type StoreResult={applied:boolean;reason:string};
 export type StoreApply=(url:string,options:StoreOptions)=>Promise<StoreResult>;
 export const nativeStoreOptions:StoreOptions={enabled:false,backgrounds:false,gloss:false,motion:false,subtle:false};
 export function storeOptions(s:Settings):StoreOptions{return {enabled:s.enabled&&s.storeAppearance,backgrounds:s.storeBackgrounds,gloss:s.storeGloss,motion:s.motion&&!s.storeReducedMotion,subtle:s.storeSubtle};}
 export function activityURL(raw:string){try{const u=new URL(raw);return u.origin==='https://steamcommunity.com'&&!u.username&&!u.password&&/^\/(?:my|id\/[a-zA-Z0-9_-]+|profiles\/\d+)\/home\/?$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['l','snr'].includes(k));}catch{return false;}}
 export function profileOverviewURL(raw:string){try{const u=new URL(raw);return u.origin==='https://steamcommunity.com'&&!u.username&&!u.password&&/^\/(?:id\/[a-zA-Z0-9_-]+|profiles\/\d+)\/?$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['l','snr','insideModal'].includes(k));}catch{return false;}}
-const sameDocument=(a:string,b:string)=>{try{const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
+const sameDocument=(a:string,b:string)=>{try{if(sameEditor(a,b))return true;const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
 export function themedStoreURL(url:string){
  if(profileOverviewURL(url)||profileEditorURL(url))return true;
  if(activityURL(url))return true;

@@ -16,18 +16,26 @@ export function DockIcon({name}:{name:string}){
  const line:Record<string,string>={music:'M9 18V5l12-3v14M9 8l12-3M9 18a3 2 0 1 1-6-1 3 2 0 0 1 6 1Zm12-2a3 2 0 1 1-6-1 3 2 0 0 1 6 1Z',download:'M12 2v13m-5-5 5 5 5-5M3 17v5h18v-5',mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',power:'M12 2v10M6 5a9 9 0 1 0 12 0'};
  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="gcc-console-icon">{solid[name]?<path d={solid[name]} fill="currentColor" fillRule="evenodd"/>:<path d={line[name]??line.power} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}{name==='sound'&&<path d="M16 7a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>}</svg>;
 }
-export function dockSelectionLeft(index:number,count:number){const ratio=count>1?Math.max(0,Math.min(index,count-1))/(count-1):0;return `calc(${ratio*100}% + ${2.75-ratio*5.5}vw)`;}
 export const dockIconCSS=`
-/* Paint only: retain every dock hitbox, action, badge and position. */
+/* Buttons are the positioning context. Badges are out of flow. */
+#game-hub-control-center .gcc-dock .gcc-dock-item{
+ isolation:isolate;flex:1 1 0!important;max-width:5.5vw!important;grid-template-columns:100%;grid-template-rows:100%;padding:0!important
+}
+#game-hub-control-center .gcc-dock .gcc-dock-item>.gcc-dock-avatar{width:2.28vw!important;height:2.28vw!important}
+#game-hub-control-center .gcc-dock .gcc-dock-item>.ga-dock-cover{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:2.7vw!important;height:2.7vw!important}
+#game-hub-control-center .gcc-dock .gcc-dock-label{left:50%;transform:translateX(-50%);transition:none;max-width:20vw;text-align:center}
+#game-hub-control-center .gcc-dock .gcc-dock-item[data-gh-focus] .gcc-dock-label{transition:opacity 125ms ease-out}
+#game-hub-control-center[data-material=Performance] .gcc-dock-selection::after{display:none}
+
 #game-hub-control-center .gcc-dock .gcc-dock-row{position:relative;z-index:1}
-#game-hub-control-center .gcc-dock .gcc-dock-selection{position:absolute;top:50%;width:4.2vw;height:4.2vw;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #282b30;background:linear-gradient(150deg,#fff,#edf0f3);box-shadow:0 0 0 2px #e8ecf285,0 0 12px #ffffff26;pointer-events:none;opacity:0;transition:left 170ms cubic-bezier(.2,.75,.25,1),opacity 100ms ease;overflow:hidden}
-#game-hub-control-center .gcc-dock:has(.gcc-dock-item[data-gh-focus]) .gcc-dock-selection{opacity:1}
+#game-hub-control-center .gcc-dock .gcc-dock-selection{position:absolute;left:50%;top:50%;z-index:-1;width:4.2vw;height:4.2vw;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #f1f5ffdd;background:linear-gradient(145deg,#ffffff40,#b9c5d621 54%,#ffffff2c);box-shadow:inset 0 1px #fff8,0 0 9px #ffffff28;pointer-events:none;opacity:0;transition:opacity 85ms ease-out;overflow:hidden}
+#game-hub-control-center .gcc-dock-item[data-gh-focus]>.gcc-dock-selection{opacity:1;transition-duration:125ms}
 #game-hub-control-center .gcc-dock .gcc-dock-selection::after{content:'';position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,#ffffff65 49%,transparent 63%);transform:translateX(-70%)}
-#game-hub-control-center .gcc-dock:has(.gcc-dock-item[data-gh-focus]) .gcc-dock-selection::after{animation:gcc-dock-sheen 3.8s ease-in-out infinite}
+#game-hub-control-center .gcc-dock-item[data-gh-focus]>.gcc-dock-selection::after{animation:gcc-dock-sheen 180ms ease-out 1}
 @keyframes gcc-dock-sheen{0%,35%{transform:translateX(-70%);opacity:0}50%{opacity:.5}75%,100%{transform:translateX(70%);opacity:0}}
 #game-hub-control-center .gcc-dock .gcc-dock-item,#game-hub-control-center .gcc-dock .gcc-dock-item[data-gh-focus]{transform:none!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline:none!important}
 #game-hub-control-center .gcc-dock .gcc-dock-item>svg{width:2.05vw!important;height:2.05vw!important;color:#f8f9fb!important;transition:color 100ms ease!important}
-#game-hub-control-center .gcc-dock .gcc-dock-item[data-gh-focus]>svg{color:#24272b!important}
+#game-hub-control-center .gcc-dock .gcc-dock-item[data-gh-focus]>svg{color:#fff!important}
 #game-hub-control-center .gcc-dock .gcc-dock-item[data-gh-gloss]::after{display:none!important}
 #game-hub-control-center[data-motion=false] .gcc-dock-selection,#game-hub-control-center[data-motion=false] .gcc-dock-selection::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){#game-hub-control-center .gcc-dock-selection,#game-hub-control-center .gcc-dock-selection::after{animation:none!important;transition:none!important}}

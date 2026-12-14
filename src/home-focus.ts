@@ -17,7 +17,10 @@ export function connectHomeFocus(instance:HomeWindow,enabled:()=>boolean,motion:
  const update=()=>{
   if(disposed)return;
   const home=enabled()&&instance.LocationPathName==='/library/home';
-  if(home)doc.documentElement.setAttribute('data-gh-home-polish',motion()?'motion':'quiet');else doc.documentElement.removeAttribute('data-gh-home-polish');
+  const mode=home?(motion()?'motion':'quiet'):null;
+  if(doc.documentElement.getAttribute('data-gh-home-polish')!==mode){
+   if(mode)doc.documentElement.setAttribute('data-gh-home-polish',mode);else doc.documentElement.removeAttribute('data-gh-home-polish');
+  }
   if(!home||!pending||doc.querySelector('#game-hub-control-center,.gbs-modal-owner'))return;
   const tile=doc.querySelector<HTMLElement>('.psd-row-anchor .psd-tile-home:has(img.psd-cover)');
   if(tile){pending=false;frame=instance.BrowserWindow.requestAnimationFrame(()=>{if(!disposed&&instance.LocationPathName==='/library/home'&&!doc.querySelector('#game-hub-control-center'))focusControl(tile);});}

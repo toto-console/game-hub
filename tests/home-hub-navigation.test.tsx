@@ -1,3 +1,4 @@
+import {rememberStore,storeReturn,clearStoreReturn} from '../src/home/store-return';
 import {rememberWelcome,welcomeReturn} from '../src/home/welcome-layout';
 const welcomeSettings=vi.hoisted(()=>vi.fn(async()=>({})));
 vi.mock('@decky/api',()=>({callable:()=>welcomeSettings}));
@@ -13,7 +14,7 @@ vi.mock('../src/home/WelcomeHub',()=>({WelcomeIcon:()=>null,WelcomeHub:({back,on
 vi.mock('../src/home/StorePreview',()=>({StorePreview:()=>null}));
 vi.mock('../src/home/upstream/InfoCards',()=>({ActionCards:()=>null,GameCards:()=>null}));
 vi.mock('../src/home/GameDetail',()=>({GameDetail:({back}:any)=><div className="gh-home-details"><div className="gh-home-summary"><button className="gh-detail-control" onKeyDown={e=>{if(e.key==='ArrowUp')back();}}>Achievements</button></div></div>}));
-vi.mock('../src/GameAction',()=>({GameAction:({onFocus}:any)=><div className="gh-primary-action"><button className="ghd-button" onFocus={onFocus} onClick={launch}>Play</button></div>}));
+vi.mock('../src/GameAction',()=>({useGameAction:()=>({kind:'play',label:'Play'}),ResolvedGameAction:({onFocus}:any)=><div className="gh-primary-action"><button className="ghd-button" onFocus={onFocus} onClick={launch}>Play</button></div>}));
 vi.mock('../src/home/upstream/components',()=>({Art:()=>null,Button:({onActivate,onFocus,children}:any)=><button className="ghd-button" onFocus={onFocus} onClick={onActivate}>{children}</button>,Row:({children,className}:any)=><div className={`ghd-section ${className??''}`}><div className="ghd-row-anchor">{children}</div></div>,ActionTile:({label,onFocus}:any)=><button className="ghd-tile" onFocus={e=>onFocus?.(e.currentTarget)}>{label}</button>,GameTile:({app,onFocus}:any)=><button className="ghd-tile" onFocus={e=>onFocus?.(app,e.currentTarget)}>{app.display_name}</button>}));
 vi.mock('../src/home/upstream/steam',()=>({APP_TYPE_GAME:1,APP_TYPE_SHORTCUT:1073741824,recentApps:()=>[{appid:42,display_name:'Selected game',installed:true,app_type:1}],favoriteApps:()=>[{appid:99,display_name:'Favorite app regression',installed:true,app_type:1}],installedApps:()=>[],softwareApps:()=>[],gameApps:()=>[],byRecent:()=>0,heroUrls:()=>[],landscapeUrls:()=>[],portraitUrls:()=>[],logoUrls:()=>[],lastPlayedText:()=>'',playtimeText:()=>'',runningAppId:()=>0,openGameMenu:vi.fn(),openStore:vi.fn(),ROUTES:{}}));
 import {rememberWelcomeSettings} from '../src/home/welcome-settings-cache';
@@ -21,7 +22,7 @@ import {defaults} from '../src/home/welcome-layout';
 import {HomeTab} from '../src/home/upstream/Ps5Home';
 import {highlightSoundtrack} from '../src/themedeck-adapter';
 beforeAll(()=>{window.matchMedia=vi.fn().mockReturnValue({matches:false});HTMLElement.prototype.scrollTo=vi.fn();});
-afterEach(()=>{cleanup();rememberWelcome(undefined);rememberWelcomeSettings(defaults());launch.mockClear();welcomeSettings.mockResolvedValue({});});
+afterEach(()=>{cleanup();clearStoreReturn();rememberWelcome(undefined);rememberWelcomeSettings(defaults());launch.mockClear();welcomeSettings.mockResolvedValue({});});
 it.each(['keyboard','controller'])('Down enters Play and summaries without launching or reselecting music: %s',mode=>{
  const v=render(<HomeTab goTab={()=>{}}/>);const tile=v.getAllByText('Selected game').find(e=>e.classList.contains('ghd-tile'))!;act(()=>tile.focus());vi.mocked(highlightSoundtrack).mockClear();
  const down=()=>mode==='keyboard'?fireEvent.keyDown(document.activeElement!,{key:'ArrowDown'}):fireEvent(document.activeElement!,new CustomEvent('vgp_ondirection',{bubbles:true,cancelable:true,detail:{button:10}}));
@@ -76,4 +77,15 @@ it('releases header focus ownership when Welcome becomes inactive',()=>{
  const v=render(tree(true));const header=v.container.querySelector<HTMLElement>('.ghd-topicons')!;
  expect(header.inert).toBe(true);v.rerender(tree(false));expect(header.inert).not.toBe(true);
  v.rerender(tree(true));expect(header.inert).toBe(true);
+});
+
+it('returns from the Store to Store and consumes the origin before the next Home visit',()=>{
+ rememberWelcome('activity');
+ rememberStore({part:'brand',path:'app/42/'});
+ const v=render(<HomeTab goTab={()=>{}}/>);
+ expect(v.queryByText('Welcome achievements')).toBeNull();
+ expect(v.container.querySelector('.ghd-home-row .ghd-tile')?.classList.contains('ghd-selected')).toBe(true);
+ expect(storeReturn()).toBeUndefined();
+ v.unmount();
+ expect(render(<HomeTab goTab={()=>{}}/>).getByText('Welcome achievements')).toBeTruthy();
 });

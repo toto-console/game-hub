@@ -1,3 +1,4 @@
+import {optional,windowForDocument} from './runtime-compat';
 import {Router} from '@decky/ui';
 import {launchGameId} from './home/launch-id';
 
@@ -25,8 +26,7 @@ export function activityGameId(doc:Document,explicit?:number){
 export function resumeRunningGame(doc:Document,requested?:number){
  const router=Router as any;
  const windows=router.WindowStore;
- const owner=windows?.GetWindowInstanceFromWindow?.(doc.defaultView) ??
-   windows?.SteamUIWindows?.find((w:any)=>w.BrowserWindow?.document===doc);
+ const owner=optional(()=>windows?.GetWindowInstanceFromWindow?.(doc.defaultView)) ?? windowForDocument<any>(windows,doc);
  const games=Router.RunningApps??[];
  const id=Number(requested??origins.get(doc)??owner?.params?.appid??Router.MainRunningApp?.appid??(games.length===1?games[0].appid:undefined));
  if(!Number.isSafeInteger(id)||id<=0||!canResumeGame(id)){origins.delete(doc);return false;}
@@ -37,11 +37,11 @@ export function resumeRunningGame(doc:Document,requested?:number){
  const client=(window as any).SteamClient;
  if(!gameid||!client?.Apps?.RaiseWindowForGame)return false;
  // Big Picture tracks the selected running app separately from Windows foreground focus.
- router.SetRunningApp?.(id);
- const overlays=new Set<any>(windows?.GetOverlayInstances?.(id)??[]);
- if(owner?.IsGamepadUIOverlayWindow?.()&&Number(owner.params?.appid)===id)overlays.add(owner);
- for(const overlay of overlays)overlay.NavigateToRunningApp?.();
- client.Overlay?.SetOverlayState?.(gameid,0);
+ optional(()=>router.SetRunningApp?.(id));
+ const overlays=optional(()=>new Set<any>(windows?.GetOverlayInstances?.(id)??[]))??new Set<any>();
+ if(optional(()=>owner?.IsGamepadUIOverlayWindow?.()&&Number(owner.params?.appid)===id))overlays.add(owner);
+ for(const overlay of overlays)optional(()=>overlay.NavigateToRunningApp?.());
+ optional(()=>client.Overlay?.SetOverlayState?.(gameid,0));
  client.Apps.RaiseWindowForGame(gameid);
  return true;
 }

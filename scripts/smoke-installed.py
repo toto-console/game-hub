@@ -13,6 +13,9 @@ runtime = base / "runtime"
 settings.mkdir()
 runtime.mkdir()
 sys.path[:0] = [str(plugin), str(plugin / "py_modules")]
+# Representative existing preferences must survive a backend reload.
+preferences=settings/"home-dashboard.json"
+seed=b'{"active": false, "dashboard": {"enabled": false, "ps5Home": false}, "future": "keep"}'
 async def emit(*args):
     pass
 sys.modules["decky"] = SimpleNamespace(
@@ -22,7 +25,8 @@ sys.modules["decky"] = SimpleNamespace(
 from main import Plugin
 
 async def check():
-    for _ in range(2):
+    for cycle in range(2):
+        if cycle: preferences.write_bytes(seed)
         instance = Plugin()
         await instance._main()
         try:
@@ -31,4 +35,5 @@ async def check():
             assert (settings / "steamcord-companion-installed").exists()
         finally:
             await instance._unload()
+        if cycle: assert preferences.read_bytes()==seed
 asyncio.run(check())

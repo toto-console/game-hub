@@ -1,0 +1,21 @@
+import {it,expect,vi} from 'vitest';
+import {bindStoreDirections} from '../src/home/store-directions';
+vi.mock('../src/native-navigation-audio',()=>({playSound:vi.fn()}));
+it('focuses a clipped card without moving it before click, leaving other controls alone',()=>{
+ const root=document.createElement('div');
+ root.innerHTML='<div class="cs-scroll"><div class="strip"><button class="cs-game"><img/></button></div></div><input/>';
+ document.body.append(root);
+ const unbind=bindStoreDirections(root);
+ const card=root.querySelector('button')!,image=root.querySelector('img')!;
+ const focus=vi.spyOn(card,'focus');
+ const pane=root.querySelector('.cs-scroll')!,rail=root.querySelector('.strip')!;
+ pane.scrollTop=70;rail.scrollLeft=100;
+ card.addEventListener('focus',()=>{pane.scrollTop=365;rail.scrollLeft=220});
+ const down=(el:Element,button=0)=>el.dispatchEvent(new MouseEvent('mousedown',{button,bubbles:true,cancelable:true}));
+ expect(down(image)).toBe(false);
+ expect(focus).toHaveBeenCalledWith({preventScroll:true});
+ expect(pane.scrollTop).toBe(70);expect(rail.scrollLeft).toBe(100);
+ expect(down(image,2)).toBe(true);
+ expect(down(root.querySelector('input')!)).toBe(true);
+ unbind();expect(down(image)).toBe(true);root.remove();
+});

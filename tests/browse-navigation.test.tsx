@@ -2,7 +2,7 @@ import React from 'react';
 import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 vi.mock('../src/home/StoreAction',()=>({StoreAction:({children,onActivate,focusClassName,noFocusRing,...props}:any)=><button {...props} onClick={onActivate}>{children}</button>}));
-vi.mock('../src/home/StoreCover',()=>({StoreCover:()=>null}));
+vi.mock('../src/home/StoreTile',()=>({StoreTile:()=>null}));
 vi.mock('../src/home/browse-data',()=>({browsePage:vi.fn(async(view:any,page:number)=>{
  if(view.ids)return {entries:[{appid:42,label:'Game'}]};
  return {more:page===0,entries:[{label:'Creator '+page,view:{label:'Games',ids:[42]}}]};

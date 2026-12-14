@@ -18,8 +18,8 @@ it('reuses real profile nodes, background, actions and achievement links without
  expect(document.querySelector('.ghp-shell')!.textContent).toContain('Example Player');expect(document.querySelector('.ghp-shell')!.textContent).not.toMatch(/Japan|ROB RUN|250 XP|Level 20/);
  expect(document.querySelector('.ghp-percentage')!.textContent).toBe('20%');expect(document.querySelectorAll('.ghp-tab')).toHaveLength(7);expect(JSON.parse(document.querySelector('.ghp-tab')!.getAttribute('data-panel')!)).toEqual({focusable:true,noFocusRing:true});
 });
-it('restores the original DOM and attributes without duplicate friends badges after repeated installs',()=>{
- const x=setup();for(let i=0;i<2;i++){x.install({enabled:true},'');expect(document.querySelectorAll('.ghp-friend-more')).toHaveLength(1);x.w.__gameHubStoreAppearance.dispose();expect(document.body.innerHTML).toBe(x.original);}
+it('restores the original DOM and attributes with four native friends and no count bubble after repeated installs',()=>{
+ const x=setup();for(let i=0;i<2;i++){x.install({enabled:true},'');expect(document.querySelectorAll('.ghp-friends .friendBlock')).toHaveLength(4);expect(document.querySelector('.ghp-friend-more')).toBeNull();x.w.__gameHubStoreAppearance.dispose();expect(document.body.innerHTML).toBe(x.original);}
  expect(document.querySelector('#game-hub-profile-theme')).toBeNull();
 });
 it('reuses a live installation and changes selected-game achievement progress on focus',()=>{
@@ -38,5 +38,5 @@ it('fails back to native without leaving half a layout when navigation integrati
  const x=setup(undefined,()=>{throw Error('unsupported');});expect(x.install({enabled:true},'').applied).toBe(false);expect(document.body.innerHTML).toBe(x.original);expect(document.documentElement.dataset.ghProfile).toBeUndefined();
 });
 
-it('keeps overview cards and places the level beside the name and retains Steam comments and secondary sections',()=>{const x=setup();x.install({enabled:true,motion:false,gloss:false},'');expect(Array.from(document.querySelectorAll('.ghp-stats>.ghp-stat')).map(n=>n.className)).toEqual(['ghp-stat ghp-trophy-overview','ghp-stat ghp-awards','ghp-stat ghp-collection','ghp-stat ghp-friends']);expect(document.querySelector('.actual_persona_name')?.nextElementSibling?.classList.contains('ghp-name-level')).toBe(true);expect(document.querySelector('.ghp-secondary .ghp-groups')).not.toBeNull();expect(document.querySelector('.ghp-secondary .ghp-inventory')).not.toBeNull();expect(document.querySelector('[data-ghp-remaining]')?.textContent).toContain('Original comments');});
+it('keeps overview cards and places the level beside the name and retains Steam comments and secondary sections',()=>{const x=setup();x.install({enabled:true,motion:false,gloss:false},'');expect(Array.from(document.querySelectorAll('.ghp-stats>.ghp-stat')).map(n=>n.className)).toEqual(['ghp-stat ghp-trophy-overview','ghp-stat ghp-most-played','ghp-stat ghp-collection','ghp-stat ghp-friends']);expect(document.querySelector('.actual_persona_name')?.nextElementSibling?.classList.contains('ghp-name-level')).toBe(true);expect(document.querySelector('.ghp-secondary .ghp-groups')).not.toBeNull();expect(document.querySelector('.ghp-secondary .ghp-inventory')).not.toBeNull();expect(document.querySelector('[data-ghp-remaining]')?.textContent).toContain('Original comments');});
 

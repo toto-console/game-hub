@@ -5,7 +5,7 @@ import {footerSelector} from './center-footer';
 import type {PatchFunction} from './social-entry';
 
 type Bounds={x:number;y:number;width:number;height:number};
-type Events={PostMessage?:(channel:string,payload:string)=>void;GoBack?:()=>void;GetBounds?:()=>Bounds;SetBounds?:(x:number,y:number,width:number,height:number)=>void;SetVisible?:(visible:boolean)=>void;on:(name:string,fn:(...args:any[])=>void)=>void;off:(name:string,fn:(...args:any[])=>void)=>void};
+type Events={SetFocus?:(focused:boolean)=>void;PostMessage?:(channel:string,payload:string)=>void;GoBack?:()=>void;GetBounds?:()=>Bounds;SetBounds?:(x:number,y:number,width:number,height:number)=>void;SetVisible?:(visible:boolean)=>void;on:(name:string,fn:(...args:any[])=>void)=>void;off:(name:string,fn:(...args:any[])=>void)=>void};
 type Browser={History?:{index:number;entries:{url:string}[]};LoadURL?:(url:string)=>void;m_refKeyboard?:{ShowVirtualKeyboard:()=>void};URL:string;DisplayURL:string;LoadErrorCode?:number|null;BIsLoadingURL:()=>boolean;GetBrowser:()=>Events};
 type Header={IncrementHideHeader:()=>void;DecrementHideHeader:()=>void;GetCurrentBrowserAndBackstack:()=>{browser?:Browser;bExternal?:boolean};SetCurrentBrowserAndBackstack:(...args:any[])=>void};
 export type WebWindow={Navigate?:(path:string)=>void;NavigateToSteamWeb?:(url:string)=>void;VirtualKeyboardManager?:{IsShowingVirtualKeyboard?:{Value:boolean}};BrowserWindow:Window;LocationPathName:string;HeaderStore:Header;m_StoreBrowser?:Browser;IsGamepadUIOverlayWindow:()=>boolean;IsAnyVRWindow:()=>boolean;GetShowingGlobalModal:()=>unknown;MenuStore:{GetOpenSideMenu:()=>number};m_history:{location?:{state?:{initialIndex?:number}};goBack?:()=>void;listen:(fn:(location:{pathname:string})=>void)=>()=>void}};
@@ -31,6 +31,9 @@ export function profileEditorURL(raw:string):boolean {
    [...u.searchParams.keys()].every(k=>k==='l'||k==='snr');
  } catch {return false;}
 }
+export function sameEditor(a:string,b:string){
+ return profileEditorURL(a)&&profileEditorURL(b)&&new URL(a).pathname.replace(/\/edit(?:\/[^/]*)?\/?$/,'')===new URL(b).pathname.replace(/\/edit(?:\/[^/]*)?\/?$/,'');
+}
 export function compatibleSteamPage(raw:unknown):boolean{
  if(typeof raw!=='string')return false;
  try{
@@ -44,9 +47,9 @@ export function compatibleSteamPage(raw:unknown):boolean{
   return false;
  }catch{return false;}
 }
-const samePage=(a:string,b:string)=>{try{const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
+const samePage=(a:string,b:string)=>{try{if(sameEditor(a,b))return true;const x=new URL(a),y=new URL(b);x.hash='';y.hash='';return x.href===y.href;}catch{return false;}};
 /** Main Big Picture shell only; never reaches into the Store/Community document. */
-export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:PatchFunction,original:symbol,modules:unknown,profileEnabled:()=>boolean=()=>false,openMessage?:(id:string)=>void,coverFor?:(id:number,name:string)=>Promise<string|undefined>,deliverCover?:(url:string,id:number,src:string)=>Promise<unknown>):Adapter{
+export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:PatchFunction,original:symbol,modules:unknown,profileEnabled:()=>boolean=()=>false,openMessage?:(id:string)=>void,coverFor?:(id:number,name:string)=>Promise<string|undefined>,deliverCover?:(url:string,id:number,src:string)=>Promise<unknown>,overviewFor?:(url:string,account:string)=>Promise<unknown>,editorSound?:(name:'BasicNav'|'DefaultOk'|'CloseSideMenu')=>void):Adapter{
  let connected=false,session=false,recovery=false,entered=false,deadline=0,held=false,disposed=false,failed=false;
  let pendingProfile='',profileTarget='',profileReady=false,profileFailed=false;
  // Steam retains one MainBrowser across Store and Community sessions.
@@ -153,7 +156,25 @@ export function connectFullscreenWeb(main:WebWindow,enabled:()=>boolean,patch:Pa
   const listen=(event:string,fn:(...args:any[])=>void)=>{view.on(event,fn);listeners.push([event,fn]);};
   const start=(url:string)=>{if(pendingProfile&&(!url||url==='about:blank'))return;if(storeSession()&&profile(url)&&!next.URL.startsWith('https://store.steampowered.com/'))return;if(profile(url)&&next.URL.startsWith('https://store.steampowered.com/'))storeEntry=undefined;const keep=(held||!!pendingProfile||profileEnabled())&&profile(url);pendingProfile=keep?url:'';profileTarget=profile(url)?url:'';profileReady=false;profileFailed=false;if(keep)deadline=Date.now()+8000;secureURL='';loaded=false;blocked=false;if(!keep)release();else {view.SetVisible?.(false);hiddenViews.add(view);refresh();}};
   listen('message',(channel:string,payload?:string)=>{
-   if(main.LocationPathName!=='/steamweb'||!profileEnabled()||!profile(next.URL)||header.GetCurrentBrowserAndBackstack().browser!==next)return;
+   if(main.LocationPathName!=='/steamweb'||!profileEnabled()||header.GetCurrentBrowserAndBackstack().browser!==next)return;
+   const embedded=profile(next.URL)&&['GameHubEditorFocus','GameHubEditSound'].includes(channel);
+   if((profileEditorURL(next.URL)||embedded)&&!blocked){
+    if(channel==='GameHubEditorFocus'){
+     // WebView focus is separate from the editor's highlighted DOM node.
+     if(typeof payload!=='string'||!sameEditor(embedded?new URL('edit/info',next.URL.split(/[?#]/)[0].replace(/\/?$/,'/')).href:next.URL,payload)||header.GetCurrentBrowserAndBackstack().bExternal||
+        main.GetShowingGlobalModal()||main.MenuStore.GetOpenSideMenu()!==0||main.VirtualKeyboardManager?.IsShowingVirtualKeyboard?.Value||
+        next.LoadErrorCode||main.IsAnyVRWindow())return;
+     try{view.SetFocus?.(true)}catch{/* Legacy clients can still forward controller events. */}
+     return;
+    }
+    if(channel==='GameHubEditSound'&&(payload==='BasicNav'||payload==='DefaultOk'||payload==='CloseSideMenu'))editorSound?.(payload);
+    return;
+   }
+   if(!profile(next.URL))return;
+   if(channel==='GameHubProfileStats'&&!blocked&&typeof payload==='string'&&/^7656119\d{10}$/.test(payload)){
+    void overviewFor?.(next.URL,payload).catch(()=>{});
+    return;
+   }
    if(channel==='GameHubProfileCover'&&coverFor&&deliverCover&&!blocked&&typeof payload==='string'&&payload.length<512){
     try{
      const {id,name}=JSON.parse(payload),page=next.URL;

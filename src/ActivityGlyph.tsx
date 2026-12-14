@@ -57,6 +57,15 @@ function activePad(doc:Document,last:{current:number|undefined}):Pad|undefined{
  return result.pad;
 }
 
+export function profileShoulders(){
+ try{
+  const type=activePad(document,{current:undefined})?.eControllerType??0;
+  if([33,34,45,47,48].includes(type))return 'L1';
+  if([38,39,40,41,42,44].includes(type))return 'L';
+  if(type)return 'LB';
+ }catch{/* The community browser can detect a local pad instead. */}
+}
+
 export function ActivityGlyph({action}:{action:Action}){
  const el=useRef<HTMLSpanElement>(null);
  const last=useRef<number|undefined>(undefined);

@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type MutableRefObject} from 'r
 import {Navigation} from '@decky/ui';
 import {openGameHubWeb} from '../fullscreen-web';
 import {StoreAction} from './StoreAction';
-import {StoreCover} from './StoreCover';
+import {StoreTile} from './StoreTile';
 import {browseSearch,pageSize} from './store-search';
 import {catalogItems,catalogCapsule,region,friendsGameplay} from './store-account';
 import {readSteamFriends} from '../model';
@@ -66,7 +66,7 @@ function ShelfView({s,expanded,show,open}:{s:Shelf;expanded:boolean;show:()=>voi
  const sorts=[['','Popular'],['Released_DESC','Release date'],['Reviews_DESC','User reviews'],['Price_ASC','Lowest price'],['Price_DESC','Highest price'],['Name_ASC','Name']];
  return <section ref={el} className="cs-discovery-shelf"><header><h2>{s.label}</h2>{!expanded&&!!items?.length&&button('See all '+s.label,show,'See all')}</header>
  {expanded&&s.q&&<div className="cs-actions">{button('Sort by '+sorts.find(o=>o[0]===sort)?.[1],()=>{order(sorts[(sorts.findIndex(o=>o[0]===sort)+1)%sorts.length][0]);next(0)})}{button(discount?'Discounts only':'All prices',()=>{filter(!discount);next(0)})}{button(featureFilters[features][0],()=>{setFeatures(i=>(i+1)%featureFilters.length);next(0)})}{button(language?'My Steam language':'All languages',()=>{setLanguage(v=>!v);next(0)})}{button(free?'Free games':'Any price range',()=>{onlyFree(v=>!v);next(0)})}{button(['This page · All games','This page · Hide owned','This page · Wishlist'][libraryFilter],()=>library((libraryFilter+1)%3))}</div>}
- {data?.error?<>{button('Retry '+s.label,()=>retry(i=>i+1))}{button('Browse on Steam',()=>openGameHubWeb('https://store.steampowered.com/search/?'+new URLSearchParams(s.q),u=>Navigation.NavigateToSteamWeb(u)))}</>:!items?<div className="cs-shelf-loading" aria-label="Loading games"/>:items.length===0?<p>No matching games available.</p>:<div className={'cs-layout '+(expanded?'five':'strip')}>{(expanded?items:items.slice(0,10)).map(p=><StoreAction key={p.id} className="cs-control cs-game" aria-label={p.name} focusClassName="cs-focus" onActivate={()=>open(p.id)}><StoreCover id={p.id} name={p.name} capsule={p.image}/><span>{p.name}<small>{p.price}</small>{p.avatars?.map((a,i)=><img className="cs-friend-avatar" key={i} src={a} alt=""/>)}</span></StoreAction>)}</div>}
+ {data?.error?<>{button('Retry '+s.label,()=>retry(i=>i+1))}{button('Browse on Steam',()=>openGameHubWeb('https://store.steampowered.com/search/?'+new URLSearchParams(s.q),u=>Navigation.NavigateToSteamWeb(u)))}</>:!items?<div className="cs-shelf-loading" aria-label="Loading games"/>:items.length===0?<p>No matching games available.</p>:<div className={'cs-layout '+(expanded?'five':'strip')}>{(expanded?items:items.slice(0,10)).map(p=><StoreAction key={p.id} className="cs-control cs-game" aria-label={p.name} focusClassName="cs-focus" onActivate={()=>open(p.id)}><StoreTile item={p}/></StoreAction>)}</div>}
  {expanded&&<div className="cs-actions">{index>0&&button('Previous page',()=>next(i=>i-1))}{data?.more&&button('Next page',()=>next(i=>i+1))}</div>}</section>;
 }
 export function StoreDiscovery({open,recommended,played,active,backHandler}:{open:(id:number)=>void;recommended:any[];played?:{name:string;items:any[]};active:boolean;backHandler:MutableRefObject<(()=>boolean)|null>}){

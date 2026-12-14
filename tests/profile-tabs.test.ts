@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
-const script=readFileSync('store-theme/profile-tabs.js','utf8');
+const script=['trophy-rules','profile-tabs'].map(name=>readFileSync('store-theme/'+name+'.js','utf8')).join('\n');
 const base='https://steamcommunity.com/id/example';
 const owner='76561190000000001',other='76561190000000002';
 function page(queries:any[],loader:any){const doc=new DOMParser().parseFromString('<html><body><script id="valve-ssr-data" type="application/json"></script></body></html>','text/html');doc.querySelector('script')!.textContent=JSON.stringify({loaderData:['{}',JSON.stringify(loader)],renderContext:{queryData:JSON.stringify({queries})}});return doc;}

@@ -26,3 +26,9 @@ class DiagnosticTests(unittest.TestCase):
    self.assertEqual(path.read_bytes(),before)
    path.write_text('[]');self.assertEqual(home_preferences(folder),{'status':'read-error'})
 if __name__=='__main__':unittest.main()
+
+class ChannelTests(unittest.TestCase):
+ def test_safe(self):
+  info=sanitize({'steamChannel':'beta','capabilities':{'scopes':True,'backend':'secret','private':True}})
+  self.assertEqual(info['steamChannel'],'beta')
+  self.assertEqual(info['capabilities'],{'scopes':True})

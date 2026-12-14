@@ -1,11 +1,11 @@
+import {steamExport} from '../runtime-compat';
 import {storeText} from './store-text';
 import {findModuleExport} from '@decky/ui';
 type Service=Record<string,(transport:unknown,request:object)=>Promise<any>>;
 const scopes=new Map<string,Service>();
 function find(key:string, match:(value:any)=>boolean):any{
  if(scopes.has(key))return scopes.get(key);
- const scope=(window as any).DFL?.findModuleScopeByVar?.(match);
- const value=(scope&&Object.values(scope).find(match)) ?? findModuleExport(match);
+ const value=steamExport(match,findModuleExport);
  if(!value)throw Error('Steam '+key+' service unavailable');
  scopes.set(key,value as Service);return value;
 }
@@ -21,12 +21,26 @@ export function publicDetailsURL(id:number){
  return url.href;
 }
 async function call(group:string,method:string,request:object){
- const pair=group==='FreeLicense'?['AddFreeLicense']:group==='FriendsGameplay'?['GetFriendsGameplayInfo']:group==='GiftOwnership'?['GetFriendOwnershipForGifting']:group==='Interest'?['GetUserGameInterestState']:group==='Loyalty'?['QueryRewardItems','RedeemPoints']:group==='Query'?['MoreLikeThis','Query']:group==='Discovery'?['GetDiscoveryQueue','GetRecommendedTagsForUser']:group==='Wishlist'?['GetWishlist','AddToWishlist']:group==='Cart'?['GetCart','AddItemsToCart']:['GetItems','GetStoreCategories'];
+ const pair=group==='PlayerTrophies'?['GetOwnedGames','GetAchievementsProgress']:group==='FreeLicense'?['AddFreeLicense']:group==='FriendsGameplay'?['GetFriendsGameplayInfo']:group==='GiftOwnership'?['GetFriendOwnershipForGifting']:group==='Interest'?['GetUserGameInterestState']:group==='Loyalty'?['QueryRewardItems','RedeemPoints']:group==='Query'?['MoreLikeThis','Query']:group==='Discovery'?['GetDiscoveryQueue','GetRecommendedTagsForUser']:group==='Wishlist'?['GetWishlist','AddToWishlist']:group==='Cart'?['GetCart','AddItemsToCart']:['GetItems','GetStoreCategories'];
  const service=find(group,v=>pair.every(k=>typeof v?.[k]==='function'));
  const transport=(window as any).searchstore.m_cm.GetServiceTransport();
  const response=await service[method](transport,request);
  if(response.GetEResult()!==1)throw Error('Steam declined '+method+' ('+response.GetEResult()+')');
  return response.Body().toObject();
+}
+export async function sharedAchievementProgress(steamid:string,signal:AbortSignal){
+ const library=await call('PlayerTrophies','GetOwnedGames',{steamid,include_played_free_games:true});
+ if(!Array.isArray(library.games))throw Error('Steam library unavailable');
+ const ids=library.games.map((g:{appid:number})=>g.appid);
+ const progress:{appid:number;unlocked:number;total:number}[]=[];
+ for(let i=0;i<ids.length;i+=50){
+  signal.throwIfAborted();
+  const result=await call('PlayerTrophies','GetAchievementsProgress',{steamid,appids:ids.slice(i,i+50)});
+  if(!Array.isArray(result.achievement_progress))throw Error('Achievement progress unavailable');
+  progress.push(...result.achievement_progress);
+ }
+ if(ids.length&&!progress.length)throw Error('Achievement progress not shared');
+ return progress;
 }
 export async function wishlistIds():Promise<number[]>{
  const steamid=(window as any).App.m_CurrentUser.strSteamID;

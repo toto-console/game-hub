@@ -28,3 +28,11 @@ it('resumes the remembered game from Home without an overlay instance',()=>{
  router.RunningApps=[{appid:12,gameid:'12'}];
  expect(activityGameId(document)).toBe(12);
 });
+
+it('still raises the game if optional overlay hooks throw',()=>{
+ const raise=vi.fn();
+ router.RunningApps=[{appid:42,gameid:'42'}];
+ router.WindowStore.GetOverlayInstances.mockImplementationOnce(()=>{throw Error()});
+ Object.assign(window,{SteamClient:{Apps:{RaiseWindowForGame:raise},Overlay:{SetOverlayState(){throw Error()}}}});
+ expect(resumeRunningGame(document,42)).toBe(true);expect(raise).toHaveBeenCalledWith('42');
+});

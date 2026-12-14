@@ -3,7 +3,7 @@ import {ambientCSS} from './ambient-style';
 // Steam DialogButton has theme-dependent !important sizes/backgrounds. Reset only
 // our three button classes, then explicitly own their dimensions and focus paint.
 export const controlCenterCSS=`
-#game-hub-control-center{position:fixed;inset:0;z-index:2147483000;isolation:isolate;color:#f5f6f8;font-family:"Bahnschrift SemiCondensed","Bahnschrift","Arial Narrow",sans-serif;font-weight:300;background:linear-gradient(180deg,rgba(5,12,23,.50) 0%,rgba(5,12,23,.43) 48%,rgba(3,8,15,.90) 100%);backdrop-filter:blur(2px);animation:gcc-reveal 160ms ease-out}
+#game-hub-control-center{position:fixed;inset:0;z-index:2147483000;isolation:isolate;color:#f5f6f8;font-family:"Bahnschrift SemiCondensed","Bahnschrift","Arial Narrow",sans-serif;font-weight:300;background:linear-gradient(180deg,rgba(5,12,23,.50) 0%,rgba(5,12,23,.43) 48%,rgba(3,8,15,.90) 100%);backdrop-filter:none}
 #game-hub-control-center *{box-sizing:border-box}
 #game-hub-control-center .gcc-focus-root{width:100%;height:100%}
 #game-hub-control-center .gcc-header{position:absolute;left:3%;right:3%;top:2.8%;display:flex;align-items:center;justify-content:flex-end;font-size:1.6vw;font-weight:300}
@@ -43,7 +43,7 @@ export const controlCenterCSS=`
 #game-hub-control-center .gcc-bottom>footer[data-cc-row="2"]{width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important;background:transparent!important}
 #game-hub-control-center .gcc-bottom>footer[data-cc-row="2"]>span,#game-hub-control-center .gcc-utilities>.gcc-utility{white-space:nowrap!important;flex-shrink:0!important}
 #game-hub-control-center .gcc-utility{display:block!important;font-size:.85vw!important;padding:.25em .35em!important;border-bottom:1px solid transparent!important;background:transparent!important}
-#game-hub-control-center .gcc-utility:is(.gbs-focus,:focus,:focus-visible){border-bottom-color:white!important;outline:none!important}
+#game-hub-control-center .gcc-utility:is(.gbs-focus,:focus,:focus-visible){border-bottom-color:transparent!important;outline:1px solid #fff!important}
 #game-hub-control-center :is(.gcc-card,.gcc-dock-item,.gcc-utility):disabled{opacity:.4!important;cursor:default!important}
 #game-hub-control-center .gcc-error{position:absolute;left:20%;right:20%;top:15%;padding:1em;background:#141b29f5;border:1px solid #ccd8e440;border-radius:.6vw;text-align:center;font-size:1.3vw}
 @keyframes gcc-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}

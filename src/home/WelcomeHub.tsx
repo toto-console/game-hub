@@ -1,3 +1,4 @@
+import {windowForDocument} from '../runtime-compat';
 import {GallerySlides} from './GallerySlides';
 import {loadWelcomeSettings,rememberWelcomeSettings} from './welcome-settings-cache';
 import {T} from "../i18n";
@@ -214,7 +215,7 @@ export function WelcomeHub({active,app,favorite,back,onSettings,initialSettings,
   };
   restore();
   // Some Steam versions retain the Home component underneath native routes.
-  const owner=(Router as any)?.WindowStore?.SteamUIWindows?.find((w:any)=>w.BrowserWindow?.document===root.current?.ownerDocument);
+  const owner=windowForDocument<any>((Router as any)?.WindowStore,root.current?.ownerDocument);
   const path=owner?.LocationPathName;
   const stop=owner?.m_history?.listen?.((location:any,action:string)=>{if(action==='POP'&&location.pathname===path)restore();});
   return()=>{stop?.();};

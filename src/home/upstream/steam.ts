@@ -1,5 +1,7 @@
+import {overrides,activityMode,setActivityMode} from '../activity-manager';
+import {destination} from '../../store-destination';
 import {confirmCloseGame,isGameRunning} from '../../CloseGameDialog';
-import {resumeRunningGame} from '../../resume-running-game';
+import {canResumeGame,resumeRunningGame} from '../../resume-running-game';
 import {gameOptionsCSS} from '../game-options-style';
 import {gameAction} from '../../game-action';
 import {openGameHubWeb} from '../../fullscreen-web';
@@ -58,6 +60,11 @@ export function openStore(path = "") {
   const product=/^app\/(\d+)\/?$/.exec(path);
   if(!path||product){
     Navigation.Navigate('/game-hub/store'+(product?'/'+product[1]:''));
+    return;
+  }
+  const target=destination(path);
+  if(target){
+    Navigation.Navigate('/game-hub/store/'+(target.kind==='app'?target.id:'event-'+encodeURIComponent(target.path).replace(/%/g,'~')));
     return;
   }
   openGameHubWeb(STORE_URL + path,url=>Navigation.NavigateToSteamWeb(url));
@@ -123,6 +130,8 @@ export function openGameMenu(app: App, anchor?: EventTarget | null) {
     actions.push(item('Launch Curtain', () => Navigation.Navigate('/launch-curtain/' + app.appid)));
   }
   actions.push(item('Trailer settings',()=>Navigation.Navigate('/game-hub/trailers/'+app.appid)));
+  const mode=activityMode(app.appid);
+  actions.push(createElement(MenuGroup,{key:'activities',label:'Activities'},overrides.map(m=>item((m===mode?'\u2713 ':'')+m,()=>setActivityMode(app.appid,m)))));
   if (plugins.length) actions.push(createElement(MenuGroup, {key: 'plugins', label: 'Plugins'},
     plugins.map(p => item(p.name, () => openDeckyPlugin(p.name, () => Navigation.OpenQuickAccessMenu(999)), p.disabled || !p.loaded))));
   // Render the same patched per-game menu that other Decky plugins extend.
@@ -158,7 +167,8 @@ export async function launch(app: App) {
     openGameHubDetails(app);
     return;
   }
-  if (Router.RunningApps?.some(a=>Number(a.appid)===app.appid) && resumeRunningGame(document,app.appid)) {
+  if (canResumeGame(app.appid)) {
+    if(!resumeRunningGame(document,app.appid))openDetails(current);
     return;
   }
   try {

@@ -1,3 +1,6 @@
+import {startActivities} from './home/activity-manager';
+import {profileShoulders} from './ActivityGlyph';
+import {accountOf, savedGames, totals, levelFor} from './trophy-ledger';
 import {profileCover} from './home/StoreCover';
 import {startGamingSession} from './gaming-session';
 import {packagePlatformAllowed} from './package-platform';
@@ -131,6 +134,7 @@ export default definePlugin(()=>{
 
 
   recordCompat('initializing');
+  const stopActivities=startActivities(window);
   const stopTrophies=startTrophySync(window);
   const stopGaming=startGamingSession();
   const stopNotices=startBundledNotifications();
@@ -139,8 +143,11 @@ export default definePlugin(()=>{
   const stopAudio=startNavigationAudio();const stopUpdates=startUpdateChecks();
   const stopHome=startHomeModule();
   const stopSoundtracks=startSoundtracks();
-  routerHook.addRoute(GAME_MUSIC_ROUTE,GameMusicRoute,{exact:true});
-  routerHook.addRoute(GAME_MUSIC_ROUTE+"/:appid",GameMusicRoute,{exact:true});
+  const musicRoutes:string[]=[];
+  for(const route of [GAME_MUSIC_ROUTE,GAME_MUSIC_ROUTE+"/:appid"]){
+    try{routerHook.addRoute(route,GameMusicRoute,{exact:true});musicRoutes.push(route);}
+    catch{recordCompat("route-registration-failed");}
+  }
   let storage:Storage|undefined;
 
   try {storage=window.localStorage;} catch { /* Preferences can remain session-only. */ }
@@ -378,9 +385,16 @@ export default definePlugin(()=>{
           const returnToProfile=()=>{if(returned)return;returned=true;overlayContexts.get(instance as OverlayWindow)?.store.close(false);};
           instance.BrowserWindow.document.dispatchEvent(new CustomEvent('game-hub:profile-message',{detail:{conversation,returnToProfile}}));
         }
-      },profileCover,(url,id,src)=>callable<[owner:string,url:string,id:number,src:string],void>('profile_cover_ready')(owner,url,id,src));
+      },profileCover,(url,id,src)=>callable<[owner:string,url:string,id:number,src:string],void>('profile_cover_ready')(owner,url,id,src),async(url,account)=>{
+        if(account!==accountOf(window))return;
+        const games=await savedGames(account);
+        if(!games.length||account!==accountOf(window))return;
+        const counts=totals(games),level=levelFor(counts.xp);
+        const stats={Platinum:counts.Platinum,Gold:counts.Gold,Silver:counts.Silver,Bronze:counts.Bronze,total:counts.total,level:level.level,percent:level.next?Math.floor(100*level.progress/level.next):100};
+        await callable<[owner:string,url:string,account:string,values:typeof stats],void>('profile_stats_ready')(owner,url,account,stats);
+      },playSound);
       webAdapters.add(adapter);
-      const store=connectStoreAppearance(instance as unknown as WebWindow,()=>settings,(url,options)=>storeApply(url,{...options,owner}),replacePatch,callOriginal,(result,url)=>{adapter.appearance(url||'',result.applied);storeStatus=result;listeners.forEach(fn=>fn());});
+      const store=connectStoreAppearance(instance as unknown as WebWindow,()=>settings,(url,options)=>storeApply(url,{...options,owner,shoulders:url.startsWith('https://steamcommunity.com/')?profileShoulders():undefined}),replacePatch,callOriginal,(result,url)=>{adapter.appearance(url||'',result.applied);storeStatus=result;listeners.forEach(fn=>fn());});
       storeAdapters.add(store);
       return()=>{store.dispose();storeAdapters.delete(store);adapter.dispose();webAdapters.delete(adapter);};
     }),[]);
@@ -436,7 +450,7 @@ export default definePlugin(()=>{
 
   }
 
-  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopInstallNotices();stopTrophies();stopCompanion();stopCurtain();stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();routerHook.removeRoute(GAME_MUSIC_ROUTE);routerHook.removeRoute(GAME_MUSIC_ROUTE+"/:appid");stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
+  return {name:'Game Base Social',titleView:<span>Game Base Social</span>,content:<QuickAccess/>,icon:<span aria-hidden="true">â—‡</span>,onDismount(){stopActivities();stopInstallNotices();stopTrophies();stopCompanion();stopCurtain();stopVoiceNotices();stopGaming();stopNotices();stopAudio();stopUpdates();stopWelcome();for(const adapter of storeAdapters)adapter.dispose();storeAdapters.clear();stopWebOwner();for(const adapter of webAdapters)adapter.dispose();webAdapters.clear();window.removeEventListener("game-hub:open-music",closeForMusic);stopSoundtracks();for(const route of musicRoutes){try{routerHook.removeRoute(route);}catch{/* Loader already detached. */}}stopHome();for(const ctx of overlayContexts.values())ctx.dispose();overlayContexts.clear();profileReturn.dispose();notifications.dispose();center.dispose();if(globalRegistered)routerHook.removeGlobalComponent('GameBaseControlCenter');entry?.dispose();requestListeners.clear();if(registered)routerHook.removeRoute(ROUTE);listeners.clear();}};
 
 });
 

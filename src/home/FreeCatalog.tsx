@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react';
 import {Focusable,TextField} from '@decky/ui';
 import {pageSize,searchPage} from './store-search';
 import {catalogCapsule,freeShelf} from './store-account';
-import {StoreCover} from './StoreCover';
+import {StoreTile} from './StoreTile';
 
 const genres=[['All games',''],['Multiplayer','3859'],['Single-player','4182'],['Co-op','1685'],['Shooters','1774'],['RPG','122'],['Strategy','9'],['Sports','701'],['Racing','699']];
 const sorts=[['Popular',''],['New releases','Released_DESC'],['Top rated','Reviews_DESC'],['Name','Name_ASC']];
@@ -25,7 +25,7 @@ export function FreeCatalog({open,recommended}:{open:(id:number)=>void;recommend
    try{const rows=await freeShelf(label,tags,filters);if(live&&rows.length)setShelves(old=>[...old,{label,rows}])}catch{}
   }})();return()=>{live=false};
  },[]);
- const tile=(p:any)=><StoreAction noFocusRing key={p.id} aria-label={p.name} className="cs-game cs-control" focusClassName="cs-focus" onActivate={()=>open(p.id)}><StoreCover id={p.id} name={p.name} capsule={catalogCapsule(p)}/><span>{p.name}</span></StoreAction>;
+ const tile=(p:any)=><StoreAction noFocusRing key={p.id} aria-label={p.name} className="cs-game cs-control" focusClassName="cs-focus" onActivate={()=>open(p.id)}><StoreTile item={p}/></StoreAction>;
  const [term,setTerm]=useState(''),[tag,setTag]=useState(''),[sort,setSort]=useState(0);
  const [controller,setController]=useState(false),[deck,setDeck]=useState(false);
  const extraFilters:Record<string,string>={};if(controller)extraFilters.category2='28';if(deck)extraFilters.deck_compatibility='3';

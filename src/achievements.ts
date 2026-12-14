@@ -40,7 +40,7 @@ export function parseGlobalPercentages(rows:any[]){
  return values;
 }
 const percentages=new Map<number,{expires:number;request:Promise<Map<string,number>>}>();
-async function globalPercentages(id:number){
+export async function globalPercentages(id:number){
  const hit=percentages.get(id);if(hit&&Date.now()<hit.expires)return hit.request;
  const request=(async()=>{
   const {boundedJSON}=await import('./store-content');

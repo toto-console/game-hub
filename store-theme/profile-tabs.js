@@ -180,7 +180,23 @@ function connectGameHubProfileTabs({axis,doc,win,shell,nav,tabs,base,make,focusa
    <g stroke="var(--shade)" stroke-width="1.5" fill="none"><path d="M22 14h7v7h-7zM38 14l4 7h-8zM22 25l7 7m0-7-7 7"/><circle cx="38" cy="28.5" r="3.7"/></g>`;
   parent.append(svg);return true;
  }
- const gradeCache=new Map();
+ const gradeCache=new Map(),pendingGrades=new Map();
+ async function gradesFor(g){
+  if(gradeCache.has(g.id))return gradeCache.get(g.id);
+  if(pendingGrades.has(g.id))return pendingGrades.get(g.id);
+  const task=(async()=>{
+   const path='/achievements/'+g.id,parsed=await read(path);
+   cache.delete(base.href.replace(/\/$/,'')+path);
+   const rows=gameHubProfileAchievements(parsed,g.id),counts=[0,0,0,0];
+   for(const a of rows)if(a.unlocked){
+    const grade=GameHubTrophyRules.gradeFor(a.percent??undefined);
+    counts[grade==='Gold'?0:grade==='Silver'?1:grade==='Bronze'?2:3]++;
+   }
+   if(counts.reduce((a,b)=>a+b,0)!==g.progress.unlocked)throw Error('Achievement totals changed');
+   gradeCache.set(g.id,counts);return counts;
+  })();
+  pendingGrades.set(g.id,task);try{return await task;}finally{pendingGrades.delete(g.id);}
+ }
  let gradeQueue=Promise.resolve();
  const gradeTasks=new WeakMap();
  const gradeObserver=typeof win.IntersectionObserver==='function'?new win.IntersectionObserver(entries=>{
@@ -210,12 +226,7 @@ function connectGameHubProfileTabs({axis,doc,win,shell,nav,tabs,base,make,focusa
   const load=()=>{gradeQueue=gradeQueue.then(async()=>{
    if(disposed||!parent.isConnected)return;
    if(gradeCache.has(g.id)){display(gradeCache.get(g.id));return;}
-   const path='/achievements/'+g.id,parsed=await read(path);
-   cache.delete(base.href.replace(/\/$/,'')+path);
-   const rows=gameHubProfileAchievements(parsed,g.id),counts=[0,0,0,0];
-   for(const a of rows)if(a.unlocked)counts[a.percent===null?3:a.percent>=50?2:a.percent>=20?1:0]++;
-   if(counts.reduce((a,b)=>a+b,0)!==p.unlocked)return;
-   gradeCache.set(g.id,counts);if(parent.isConnected)display(counts);
+   const counts=await gradesFor(g);if(parent.isConnected)display(counts);
   }).catch(()=>{});};
   if(gradeObserver){gradeTasks.set(parent,load);gradeObserver.observe(parent);}else load();
  }
@@ -313,7 +324,11 @@ function connectGameHubProfileTabs({axis,doc,win,shell,nav,tabs,base,make,focusa
    content.scrollTo?.(0,0);if(restoreGame){const el=[...pane.querySelectorAll('[data-appid]')].find(n=>n.dataset.appid===restoreGame);focus(el);if(el&&axis)followVertical(axis,content,el);else el?.scrollIntoView({block:'nearest'});restoreGame=null;}
   }catch(e){if(disposed||revision!==generation)return;status(e.name==='AbortError'?'Steam took too long to respond. Please retry.':e.message||'Steam data is unavailable.');button(pane,'Retry',()=>show(name,app));anchor(pane,'Open in Steam',base.href+(name==='Games'?'/games/?tab=all':name==='Achievements'&&app?'/achievements/'+app:name==='Reviews'?'/recommended/':'/'+name.toLowerCase()+'/'));}
  }
- const click=e=>{const a=e.target.closest?.('a');if(!a||!shell.contains(a)||e.ctrlKey||e.metaKey)return;const message=a.href.match(/^steam:\/\/friends\/message\/(7656119\d{10})$/);
+ const click=e=>{
+  if(e.target.closest?.('.ghp-stats .ghp-friends')&&!e.target.closest('.friendBlock a')&&!e.ctrlKey&&!e.metaKey){
+   e.preventDefault();e.stopImmediatePropagation();route('Friends');return;
+  }
+  const a=e.target.closest?.('a');if(!a||!shell.contains(a)||e.ctrlKey||e.metaKey)return;const message=a.href.match(/^steam:\/\/friends\/message\/(7656119\d{10})$/);
  if(message&&win.SteamClient?.BrowserView?.PostMessageToParent){e.preventDefault();e.stopImmediatePropagation();win.SteamClient.BrowserView.PostMessageToParent('GameHubProfileMessage',message[1]);return;}
  const destination=new URL(a.href,base);if(destination.origin===base.origin&&/^\/(?:profiles\/\d+|id\/[a-zA-Z0-9_-]+)\/?$/.test(destination.pathname)&&destination.pathname.replace(/\/$/,'')!==base.pathname.replace(/\/$/,'')&&win.SteamClient?.BrowserView?.PostMessageToParent){e.preventDefault();e.stopImmediatePropagation();win.SteamClient.BrowserView.PostMessageToParent('GameHubProfileOpen',JSON.stringify({url:destination.href,returnURL:location.href}));return;}
  let name,app;const idx=links.indexOf(a);if(idx>=0)name=names[idx];else if(a.closest('.ghp-trophy-overview'))name='Achievements';else {const u=new URL(a.href,base);if(u.origin===base.origin&&u.pathname.startsWith(base.pathname+'/')){const p=u.pathname.slice(base.pathname.length);name=/^\/friends\/?$/.test(p)?'Friends':/^\/groups\/?$/.test(p)?'Groups':/^\/games\/?$/.test(p)?'Games':/^\/recommended\/?$/.test(p)?'Reviews':/^\/inventory\/?$/.test(p)?'Inventory':null;const m=p.match(/^\/(?:achievements|stats)\/(\d+)\/?$/);if(m){name='Achievements';app=m[1];}}}if(!name)return;e.preventDefault();e.stopImmediatePropagation();route(name,app);};
@@ -330,7 +345,98 @@ function connectGameHubProfileTabs({axis,doc,win,shell,nav,tabs,base,make,focusa
  const back=e=>{if(blocked()||(e.type==='keydown'&&e.key!=='Escape'))return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat||e.detail?.is_repeat||Date.now()-lastBack<250)return;lastBack=Date.now();if(closeComparison){closeComparison();return;}if(detail){route(active);return;}if(content.contains(doc.activeElement)){focus(links[names.indexOf(active)]);return;}if(active!=='Overview')route('Overview');else if(win.SteamClient?.BrowserView?.PostMessageToParent){win.SteamClient.BrowserView.PostMessageToParent('GameHubProfileExit','{}');}else if(doc.referrer&&new URL(doc.referrer).origin===base.origin){history.back();}};
  const hash=()=>{const m=location.hash.match(/^#ghp-(overview|games|achievements|friends|groups|inventory|reviews)(?:-(\d+))?$/);show(m?names.find(n=>n.toLowerCase()===m[1]):'Overview',m?.[2]);};
  const blur=()=>held.clear();win.addEventListener('vgp_onbuttondown',down,true);win.addEventListener('vgp_onbuttonup',up,true);win.addEventListener('vgp_oncancel',back,true);win.addEventListener('keydown',back,true);win.addEventListener('popstate',hash);win.addEventListener('blur',blur);
- const overviewTotal=shell.querySelector('.ghp-overview-total');if(overviewTotal)read('/games/?tab=all').then(parsed=>{if(disposed)return;const games=gameHubProfileGames(parsed).all.filter(g=>g.progress?.achievable>0),earned=games.reduce((n,g)=>n+g.progress.unlocked,0);if(!games.length)return;overviewTotal.textContent=String(earned);overviewTotal.parentElement.firstChild.textContent='Achievements earned';const art=shell.querySelector('.ghp-trophy-overview .ghp-overview-art');text(art,'strong','ghp-overview-earned',String(earned));text(art,'small','ghp-overview-detail',games.filter(g=>g.progress.unlocked===g.progress.achievable).length+' completed games');}).catch(()=>{});
- const hint=make('span','ghp-bumper-hint','LB / RB');hint.setAttribute('aria-hidden','true');nav.prepend(hint);if(location.hash.startsWith('#ghp-'))hash();
- return ()=>{stopTrophyRefresh();gradeObserver?.disconnect();doc.removeEventListener('gamehub-profile-cover',onArtwork);badgeObserver?.disconnect();releaseRequests.forEach(c=>c.abort());for(const type of ['click','vgp_onok'])win.removeEventListener(type,editComment,true);for(const name of ['vgp_onok','vgp_oncancel','vgp_ondirection','vgp_onbuttondown','vgp_onbuttonup','keydown'])win.removeEventListener(name,searchEvent,true);doc.removeEventListener('focusin',searchFocus,true);finishSearch();gems?.disconnect();doc.removeEventListener('visibilitychange',visibility);disposed=true;++generation;requests.forEach(c=>c.abort());cache.clear();shell.removeEventListener('click',click,true);win.removeEventListener('vgp_onbuttondown',down,true);win.removeEventListener('vgp_onbuttonup',up,true);win.removeEventListener('vgp_oncancel',back,true);win.removeEventListener('keydown',back,true);win.removeEventListener('popstate',hash);win.removeEventListener('blur',blur);overview.forEach(n=>n.hidden=false);if(remaining)remaining.hidden=false;pane.remove();overview.forEach(n=>shell.append(n));if(remainingMarker)remainingMarker.replaceWith(remaining);content.remove();hint.remove();};
+ const overviewTotal=shell.querySelector('.ghp-overview-total');
+ const overviewArt=shell.querySelector('.ghp-trophy-overview .ghp-overview-art');
+ const playedList=shell.querySelector('.ghp-play-list');
+ let viewedOwner='',hasLedger=false;
+ const tiers=['Platinum','Gold','Silver','Bronze'];
+ function renderStats(stats={},status='Loading trophy data'){
+  if(!overviewTotal||!overviewArt)return;
+  overviewArt.replaceChildren();overviewArt.title=status;
+  const headline=text(overviewArt,'div','ghp-stat-head','');
+  trophyIcon(text(headline,'span','ghp-level-emblem',''));
+  text(headline,'strong','',String(stats.level??'—')).setAttribute('aria-label','Trophy level '+(stats.level??'unavailable'));
+  const group=text(headline,'span','ghp-stat-progress',stats.percent==null?'—':stats.percent+'%');
+  group.title='Progress to next trophy level';
+  const meter=make('progress');meter.max=100;meter.value=stats.percent??0;meter.setAttribute('aria-label',group.title);if(stats.percent==null)meter.hidden=true;group.append(meter);
+  const grades=text(overviewArt,'div','ghp-stat-grades','');
+  for(const tier of tiers){
+   const item=text(grades,'span','','');item.title=tier;item.setAttribute('aria-label',tier+' '+(stats[tier]??'unavailable'));
+   if(tier==='Platinum')text(item,'i','ghp-grade-platinum','');else metalTrophy(item,tier.toLowerCase());
+   text(item,'b','',String(stats[tier]??'—'));
+  }
+  overviewTotal.textContent=stats.total?.toLocaleString()??'—';
+ }
+ function showTrophyTotals(event){
+  if(!viewedOwner||event.detail?.account!==viewedOwner)return;
+  hasLedger=true;renderStats(event.detail,'Synced Game Hub trophy collection');
+ }
+ async function publicStats(data){
+  const games=data.all.filter(g=>Number.isInteger(g.progress?.unlocked)&&g.progress.unlocked>=0&&g.progress.unlocked<=g.progress.achievable&&g.progress.achievable>0);
+  if(!games.length){if(!hasLedger)renderStats({},'Achievement data unavailable');return;}
+  markProfilePlatinums(data);
+  const Platinum=data.all.filter(g=>g.platinum).length,total=Platinum+games.reduce((n,g)=>n+g.progress.unlocked,0);
+  if(!hasLedger)renderStats({Platinum,total},'Loading shared trophy grades');
+  const queue=games.filter(g=>g.progress.unlocked>0),sum=[0,0,0,0];let missing=false;
+  async function collect(){
+   while(!disposed&&!hasLedger&&queue.length){
+    try{const counts=await gradesFor(queue.shift());counts.forEach((n,i)=>sum[i]+=n);}
+    catch{missing=true;}
+   }
+  }
+  await Promise.all([collect(),collect()]);
+  if(disposed||hasLedger)return;
+  if(missing){renderStats({Platinum,total},'Some game achievement details are unavailable');return;}
+  const [Gold,Silver,Bronze,pending]=sum;
+  const level=GameHubTrophyRules.levelFor(GameHubTrophyRules.trophyXP(Platinum,Gold,Silver,Bronze));
+  renderStats({Platinum,Gold,Silver,Bronze,total,level:level.level,percent:level.next?Math.floor(100*level.progress/level.next):100},pending?pending+' trophies awaiting rarity':'Shared Game Hub trophy collection');
+ }
+ renderStats();doc.addEventListener('gamehub-profile-stats',showTrophyTotals);
+ if(overviewTotal&&playedList)read('/games/?tab=all').then(async parsed=>{
+  if(disposed)return;
+  const data=gameHubProfileGames(parsed);viewedOwner=String(data.owner||'');
+  const leaders=data.all.filter(g=>g.minutes>0).sort((a,b)=>b.minutes-a.minutes||a.name.localeCompare(b.name)).slice(0,3);
+  playedList.replaceChildren();
+  for(const game of leaders){
+   const row=text(playedList,'div','ghp-play-row','');
+   const cover=text(row,'span','ghp-play-cover',game.name.slice(0,1));
+   picture(cover,'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'+game.id+'/library_600x900.jpg');
+   const info=text(row,'span','ghp-play-info','');
+   text(info,'strong','',game.name);
+   text(info,'small','',game.minutes<60?game.minutes+' min':Math.floor(game.minutes/60).toLocaleString()+(game.minutes<120?' hour':' hours'));
+  }
+  if(!leaders.length)playedList.textContent='No shared playtime';
+  win.SteamClient?.BrowserView?.PostMessageToParent?.('GameHubProfileStats',viewedOwner);
+  await publicStats(data);
+ }).catch(()=>{if(!disposed){if(!hasLedger)renderStats({},'Trophy data unavailable');if(playedList.textContent==='Loading playtime…')playedList.textContent='Playtime unavailable';}});
+ const hint=make('span','ghp-bumper-hint');hint.setAttribute('aria-hidden','true');heroHints();
+ function heroHints(){
+  let id='';
+  try{const pads=Array.from(win.navigator.getGamepads()||[]).filter(Boolean);id=(pads.find(p=>p.buttons.some(b=>b.pressed))||pads[0])?.id||'';}catch{}
+  const native=options()?.shoulders;
+  const shoulders=native==='L1'?['L1','R1']:native==='L'?['L','R']:native==='LB'?['LB','RB']:/dualsense|dualshock|054c|playstation/i.test(id)?['L1','R1']:/nintendo|057e/i.test(id)?['L','R']:['LB','RB'];
+  if(hint.dataset.pad===shoulders[0])return;
+  hint.dataset.pad=shoulders[0];hint.replaceChildren(...shoulders.map(k=>make('kbd','',k)),make('span','','Switch Tabs'));
+ }
+ nav.append(hint);
+ win.addEventListener('vgp_onbuttondown',heroHints,true);win.addEventListener('gamepadconnected',heroHints);win.addEventListener('gamepaddisconnected',heroHints);
+ if(location.hash.startsWith('#ghp-'))hash();
+ try{
+  if(win.sessionStorage.getItem('ghe-return')?.replace(/\/$/,'')===location.pathname.replace(/\/$/,'')){
+   win.sessionStorage.removeItem('ghe-return');
+   // Steam also assigns initial focus during pageshow. Restore after that pass
+   // unless the player has already started navigating the new profile.
+   const initial=new AbortController();
+   for(const event of ['pointerdown','keydown','vgp_onbuttondown','vgp_ondirection'])
+    win.addEventListener(event,()=>initial.abort(),{capture:true,signal:initial.signal});
+   const restoreEdit=()=>win.requestAnimationFrame(()=>{
+    const edit=tabs.querySelector('a[href*="/edit"]');
+    if(!initial.signal.aborted&&edit?.isConnected&&!disposed)focus(edit);
+    initial.abort();
+   });
+   if(doc.readyState==='complete')restoreEdit();
+   else win.addEventListener('pageshow',restoreEdit,{once:true,signal:initial.signal});
+  }
+ }catch{}
+ return ()=>{win.removeEventListener('vgp_onbuttondown',heroHints,true);win.removeEventListener('gamepadconnected',heroHints);win.removeEventListener('gamepaddisconnected',heroHints);doc.removeEventListener('gamehub-profile-stats',showTrophyTotals);stopTrophyRefresh();gradeObserver?.disconnect();doc.removeEventListener('gamehub-profile-cover',onArtwork);badgeObserver?.disconnect();releaseRequests.forEach(c=>c.abort());for(const type of ['click','vgp_onok'])win.removeEventListener(type,editComment,true);for(const name of ['vgp_onok','vgp_oncancel','vgp_ondirection','vgp_onbuttondown','vgp_onbuttonup','keydown'])win.removeEventListener(name,searchEvent,true);doc.removeEventListener('focusin',searchFocus,true);finishSearch();gems?.disconnect();doc.removeEventListener('visibilitychange',visibility);disposed=true;++generation;requests.forEach(c=>c.abort());cache.clear();shell.removeEventListener('click',click,true);win.removeEventListener('vgp_onbuttondown',down,true);win.removeEventListener('vgp_onbuttonup',up,true);win.removeEventListener('vgp_oncancel',back,true);win.removeEventListener('keydown',back,true);win.removeEventListener('popstate',hash);win.removeEventListener('blur',blur);overview.forEach(n=>n.hidden=false);if(remaining)remaining.hidden=false;pane.remove();overview.forEach(n=>shell.append(n));if(remainingMarker)remainingMarker.replaceWith(remaining);content.remove();hint.remove();};
 }

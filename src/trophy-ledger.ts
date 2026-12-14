@@ -5,6 +5,7 @@ export function gradeFor(percent?:number):Grade|undefined {
  if(percent===undefined||!Number.isFinite(percent)||percent<0||percent>100)return;
  return percent>=50?'Bronze':percent>=20?'Silver':'Gold';
 }
+export function trophyXP(Platinum:number,Gold:number,Silver:number,Bronze:number){return Platinum*300+Gold*90+Silver*30+Bronze*15;}
 export function levelFor(xp:number){
  const bands=[60,90,450,900,1350,1800,2250,2700,3150,3600];
  const ranks=['Bronze I','Bronze II','Bronze III','Silver I','Silver II','Silver III','Gold I','Gold II','Gold III','Gold III'];
@@ -40,7 +41,7 @@ export function totals(games:TrophyGame[]){
  for(const g of games){if(g.platinum)Platinum++;for(const grade of Object.values(g.earned)){
   if(grade==='Gold')Gold++;else if(grade==='Silver')Silver++;else if(grade==='Bronze')Bronze++;else ungraded++;
  }}
- return {Platinum,Gold,Silver,Bronze,ungraded,total:Platinum+Gold+Silver+Bronze+ungraded,xp:Platinum*300+Gold*90+Silver*30+Bronze*15};
+ return {Platinum,Gold,Silver,Bronze,ungraded,total:Platinum+Gold+Silver+Bronze+ungraded,xp:trophyXP(Platinum,Gold,Silver,Bronze)};
 }
 export function accountOf(host:any){const id=host?.App?.m_CurrentUser?.strSteamID;return typeof id==='string'&&/^7656119\d{10}$/.test(id)?id:'';}
 let opening:Promise<IDBDatabase>|undefined;

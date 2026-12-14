@@ -1,4 +1,6 @@
-import {useEffect,useState} from 'react';
+import {focusControl} from '../navigation';
+import {rememberStore,type StoreOrigin} from './store-return';
+import {useEffect,useRef,useState} from 'react';
 import {Focusable} from '@decky/ui';
 import {Art,Button,FOCUSED_CLASS,useFocusHook} from './upstream/components';
 import {openStore} from './upstream/steam';
@@ -19,14 +21,21 @@ function homePreviewRank(item:PreviewItem){
  const index=priorityApps.indexOf(item.id);
  return index<0?priorityApps.length:index;
 }
+const itemPath=(item:PreviewItem)=>item.path??`app/${item.id}/`;
 function Featured({item,select}:{item:PreviewItem;select:(item:PreviewItem)=>void}){
  const ref=useFocusHook(()=>select(item));
  return <Focusable ref={ref} aria-label={item.name} className="gh-store-card" focusClassName={FOCUSED_CLASS} noFocusRing
-  onMouseMove={e=>{if(movedPointer(e))select(item);}} onActivate={()=>openStore(item.path??`app/${item.id}/`)}>
+  onMouseMove={e=>{if(movedPointer(e))select(item);}} onActivate={()=>{
+   const path=itemPath(item);
+   rememberStore({part:'card',path,left:ref.current?.closest('.gh-store-row')?.scrollLeft});
+   openStore(path);
+  }}>
   <Art sources={item.image?[item.image]:[]} fallback={item.name}/>
  </Focusable>;
 }
-export function StorePreview({onHero,onFocus}:{onHero:(urls:string[])=>void;onFocus:()=>void}){
+export function StorePreview({onHero,onFocus,origin}:{origin?:StoreOrigin;onHero:(id:number)=>void;onFocus:()=>void}){
+ const root=useRef<HTMLDivElement>(null);
+ const restored=useRef<StoreOrigin|undefined>(undefined);
  const [items,setItems]=useState<PreviewItem[]>([]),[selected,setSelected]=useState<PreviewItem>();
  const [events,setEvents]=useState(false);
  const [brand,setBrand]=useState<{id:number;logo?:string}>();
@@ -41,23 +50,46 @@ export function StorePreview({onHero,onFocus}:{onHero:(urls:string[])=>void;onFo
   return()=>{live=false;clearInterval(timer);};
  },[]);
  useEffect(()=>{
-  if(!selected){onHero([]);return;}
+  if(!origin||origin===restored.current||!items.length)return;
+  if(origin.part==='tile'){restored.current=origin;return;}
+  const index=items.findIndex(item=>itemPath(item)===origin.path);
+  if(index<0){restored.current=origin;return;}
+  setSelected(items[index]);
+  const frame=requestAnimationFrame(()=>{
+   const el=root.current;
+   if(!el)return;
+   restored.current=origin;
+   const doc=el.ownerDocument,active=doc.activeElement;
+   if(active&&active!==doc.body&&!active.matches('.ghd-home-row .ghd-selected')&&!el.contains(active))return;
+   const row=el.querySelector<HTMLElement>('.gh-store-row');
+   const target=origin.part==='brand'?el.querySelector<HTMLElement>('.gh-store-brand .ghd-button'):row?.querySelectorAll<HTMLElement>('.gh-store-card')[index];
+   if(!target)return;
+   focusControl(target);
+   if(row&&origin.left!=null){
+    row.scrollLeft=origin.left;
+    const r=target.getBoundingClientRect(),v=row.getBoundingClientRect();
+    if(r.left<v.left||r.right>v.right)row.scrollLeft+=(r.left<v.left?r.left-v.left:r.right-v.right);
+   }
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[origin,items]);
+ useEffect(()=>{
+  onHero(selected?.id??0);
+  if(!selected?.id)return;
   let live=true;
-  if(!selected.id){onHero(selected.image?[selected.image]:[]);return;}
-  const hero=asset(selected.id,'library_hero.jpg');
-  const fallbacks=selected.image?[hero,selected.image]:[hero];
-  onHero(fallbacks);
   void storeArtwork(selected.id).then(art=>{
-   if(!live)return;
-   setBrand({id:selected.id,logo:art.logo});
-   if(art.hero)onHero([art.hero,...fallbacks]);
+   if(live)setBrand({id:selected.id,logo:art.logo});
   });
   return()=>{live=false;};
  },[selected,onHero]);
- return <div className="ghd-info gh-store-info"><style>{storeCSS}</style>
+ return <div ref={root} className="ghd-info gh-store-info"><style>{storeCSS}</style>
   <Focusable className="ghd-buttons gh-store-brand" flow-children="row">
    <Button label={selected?`View ${selected.name} in Store`:'Open Steam Store'} onFocus={onFocus}
-    onActivate={()=>openStore(selected?(selected.path??`app/${selected.id}/`):'')}>
+    onActivate={()=>{
+     const path=selected?itemPath(selected):'';
+     rememberStore({part:'brand',path});
+     openStore(path);
+    }}>
     {selected?.id?<Art sources={[...(brand?.id===selected.id&&brand.logo?[brand.logo]:[]),asset(selected.id,'logo.png')]} fallback={selected.name}/>:(selected?.name??'Steam Store')}
    </Button>
   </Focusable>

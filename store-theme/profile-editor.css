@@ -1,78 +1,138 @@
-/* Keep Steam's existing form, links and controller focus tree intact. */
-body.profile_edit_page {
-  --edge: clamp(16px, 4.8vw, 100px);
-  color: #f4f5f7;
-  background: radial-gradient(ellipse at 8% -12%, #53606a -18%, #24282c 35%, #111315 70%, #090a0c 100%) fixed !important;
+/* Steam's authenticated controls remain mounted. Never theme the rest of Community. */
+html[data-ghe],html[data-ghe] body.profile_edit_page {
+ --edge:7.2vw;--ink:#f2f3f5;--muted:#b7bdc5;--line:#ffffff1a;--row:clamp(38px,5.95vh,86px);
+ --unit:clamp(14px,min(1.32vw,2.42vh),37px);
+ background:radial-gradient(ellipse at 26% -35%,#46494e 0,transparent 64%),linear-gradient(125deg,#1b1d21,#0b0c0e 76%) fixed!important;
+ color:var(--ink)!important;overflow:hidden!important;height:100%!important;
 }
-.profile_edit_page #profile_edit_main_content,
-.profile_edit_page .groupadmin_content,
-.profile_edit_page .maincontent,
-.profile_edit_page #profile_edit_leftcol {
-  background: transparent !important;
-  float: none;
-  box-sizing: border-box;
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 auto !important;
+html[data-ghe] body :is(.responsive_page_content,.responsive_page_content_overlay,.responsive_page_template_content,#profile_edit_main_content,.groupadmin_content,.maincontent,#profile_edit_leftcol,.profile_small_header_bg){
+ background:transparent!important;margin:0!important;padding:0!important;width:100%!important;max-width:none!important;float:none!important;
 }
-.profile_edit_page .profile_small_header_bg {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(110deg,#25292c,#121416) !important;
-  border-bottom: 1px solid #ffffff26;
+html[data-ghe] :is(.profile_small_header_texture,#ProfileEditShell,#ghe-hints,#ghe-confirm){
+ font:350 var(--unit)/1.35 "Motiva Sans","Segoe UI",sans-serif!important;color:var(--ink)!important;box-sizing:border-box;
 }
-.profile_edit_page .profile_small_header_bg::before {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(110deg,transparent 22%,#e7f1ff0c 45%,transparent 64%);
-  pointer-events: none; animation: gh-editor-sheen 18s ease-in-out infinite alternate;
+html[data-ghe] .profile_small_header_texture{
+ position:fixed!important;inset:0 var(--edge) auto!important;height:16vh!important;display:flex;align-items:center;gap:1em;
+ background:none!important;margin:0!important;padding:0!important;width:auto!important;max-width:none!important;
 }
-@keyframes gh-editor-sheen { from {transform:translateX(-35%)} to {transform:translateX(35%)} }
-.profile_edit_page .profile_small_header_texture {
-  position: relative; display:flex; align-items:center; gap:1.2em;
-  box-sizing:border-box; width:100%; max-width:none; height:auto; min-height:5em;
-  padding:1.15em var(--edge); margin:0; background:none;
+html[data-ghe] .profile_small_header_avatar{margin:0!important;order:1;float:none!important}
+html[data-ghe] .profile_small_header_avatar .playerAvatar{width:6vh!important;height:6vh!important;border-radius:50%;overflow:hidden;padding:0;background:none}
+html[data-ghe] .profile_small_header_avatar .profile_avatar_frame,html[data-ghe] .profile_small_header_arrow{display:none}
+html[data-ghe] .profile_small_header_avatar img{width:100%!important;height:100%!important;object-fit:cover}
+html[data-ghe] .profile_small_header_text{display:contents!important}
+html[data-ghe] .profile_small_header_text>a{order:0;margin-right:auto;pointer-events:none}
+html[data-ghe] .profile_small_header_location{font:300 1.85em/1.2 "Motiva Sans","Segoe UI",sans-serif!important;letter-spacing:-.04em}
+html[data-ghe] .profile_small_header_name{order:2;max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-ghe] .profile_small_header_name a{font:400 var(--unit)/1.3 "Motiva Sans","Segoe UI",sans-serif!important;color:#dbdfe4!important}
+#ghe-back{font:300 1.8em/1 sans-serif!important;border:0;border-radius:100%;background:#ffffff0c;color:white;width:1.24em;height:1.24em;cursor:pointer;padding:0 0 .13em}
+html[data-ghe] #ProfileEditShell{position:fixed;inset:16vh var(--edge) 8vh;padding:0!important;margin:0!important;max-width:none!important;width:auto!important}
+#ProfileEditShell [data-ghe-layout]{display:grid!important;grid-template-columns:26% minmax(0,1fr);gap:3.4vw;height:76vh!important;min-height:0!important;width:100%!important}
+#ProfileEditShell :is([data-ghe-nav],[data-ghe-body]){box-sizing:border-box!important;min-width:0!important;width:auto!important;max-width:none!important;height:100%!important;overflow:auto!important;scrollbar-width:none;padding:.45em!important;margin:0!important;background:none!important}
+#ProfileEditShell [data-ghe-nav]{border-right:1px solid var(--line);padding-right:1.45vw!important;display:block!important}
+#ProfileEditShell [data-ghe-nav]>div{margin:0!important;padding:0!important;background:none!important;border:none!important;height:auto!important}
+#ProfileEditShell [data-ghe-nav]>div:first-child{display:none}
+#ProfileEditShell [data-ghe-nav] a{display:flex;box-sizing:border-box;align-items:center;min-height:var(--row);padding:0 .85em;margin:.16em 0;border-radius:.23em;background:transparent;color:#c2c6cc;font:inherit;text-decoration:none;border:0;transition:background 150ms,color 150ms}
+#ProfileEditShell [data-ghe-nav] a[aria-current=page]{color:white;background:linear-gradient(100deg,#ffffff22,#ffffff09)}
+#ProfileEditShell [data-ghe-nav]>div:last-child a{font-size:.84em;margin-top:.6em;color:#ced2d9;border-top:1px solid var(--line);border-radius:0}
+#ProfileEditShell [data-ghe-nav] a span{font:inherit;background:none;padding:0}
+#ProfileEditShell [data-ghe-body] :is(.DialogBody,.Panel:not([role]),form){max-height:none!important;overflow:visible!important;background-color:transparent;min-width:0}
+#ProfileEditShell [data-ghe-body] :is(.DialogHeader,.DialogBodyText,.DialogLabel,button,input,textarea,.ProfilePrivacyDesc,.ProfilePrivacyHeader){font:inherit!important;box-shadow:none!important}
+#ProfileEditShell [data-ghe-body] .DialogHeader{font-size:1.46em!important;color:white;margin:0 0 .28em!important}
+#ProfileEditShell [data-ghe-body] :is(.DialogBodyText,.ProfilePrivacyDesc){font-size:.84em!important;color:var(--muted);line-height:1.45!important;margin:0 0 1.3em}
+#ProfileEditShell form>.DialogBodyText{display:none}
+#ProfileEditShell form>.DialogBodyText+div,#ProfileEditShell form>div:has(.DialogInputLabelGroup,textarea,.DialogCheckbox){margin:1em 0!important;padding:0!important;background:none!important}
+#ProfileEditShell form>div:has(.DialogInputLabelGroup,textarea,.DialogCheckbox)>div:first-child{font:400 .76em/1.4 "Motiva Sans",sans-serif!important;color:var(--muted);letter-spacing:.1em;padding:.4em 0;margin:0;border:0}
+#ProfileEditShell form>div:has(.DialogInputLabelGroup,textarea,.DialogCheckbox)>div:nth-child(2){padding:0;background:none}
+#ProfileEditShell .DialogInputLabelGroup{margin:.2em 0!important;padding:0!important}
+#ProfileEditShell form :is(.DialogInputLabelGroup>label,label.DialogInputLabelGroup){display:grid!important;align-items:center;grid-template-columns:33% minmax(0,1fr);padding:0 .8em;min-height:var(--row);background:#ffffff08;border-radius:.18em}
+#ProfileEditShell form .DialogLabel{font-size:.94em!important;color:#eceef1;text-transform:none;margin:0}
+#ProfileEditShell [data-ghe-body] :is(.DialogInput,.DialogDropDown,textarea){box-sizing:border-box!important;width:100%!important;max-width:100%;border:0!important;border-radius:.15em;background:#ffffff09!important;color:white!important;padding:.48em .75em!important}
+#ProfileEditShell form :is(.DialogInput,.DialogDropDown){text-align:right;background:transparent!important}
+#ProfileEditShell form .DialogInputLabelGroup>div:not(.DialogLabel){font-size:.78em;color:var(--muted);margin:.32em 1em}
+#ProfileEditShell [data-ghe-body] :is(.DialogButton,.ProfilePrivacyDropDown),#ghe-confirm button{
+ background:#ffffff14!important;border:0!important;border-radius:.26em!important;min-height:2.45em;padding:.35em 1.05em!important;color:white!important;font:inherit!important;cursor:pointer;transition:background 160ms;
 }
-.profile_edit_page .profile_small_header_avatar {float:none; margin:0; border-radius:18%; overflow:hidden}
-.profile_edit_page .profile_small_header_text {min-width:0; overflow-wrap:anywhere; line-height:1.25}
-.profile_edit_page #ProfileEditShell {padding:clamp(16px,3vh,52px) var(--edge) 7vh;box-sizing:border-box}
-#ProfileEditShell div:has(> div > a[href*="/edit/info"]) {
-  display:grid; grid-template-columns:clamp(10em,20vw,19em) minmax(0,1fr);
-  align-items:start; gap:clamp(16px,2.6vw,60px);
-}
-#ProfileEditShell div:has(> a[href*="/edit/info"]),
-#ProfileEditShell div:has(> a[href*="/edit/info"]) + div {
-  box-sizing:border-box;min-width:0;width:auto;margin:0;
-  border:1px solid #ffffff20;border-radius:16px;background:#191c20;
-  padding:clamp(12px,1.35vw,30px);
-}
-#ProfileEditShell div:has(> a[href*="/edit/info"]) {background:#141619}
-#ProfileEditShell a[href*="/edit/"] {
-  display:block;padding:.48em .75em;margin:.12em 0;color:#c5c8ce;
-  border-radius:9px;transition:background-color 140ms,color 140ms;
-}
-#ProfileEditShell a[aria-current=page] {background:#373b42;color:white;box-shadow:inset 3px 0 #d8dee4}
-#ProfileEditShell .DialogHeader {color:#fff;font-size:1.65em;letter-spacing:-.025em}
-#ProfileEditShell :is(.DialogInput,textarea,.DialogDropDown) {
-  box-sizing:border-box;background:#0f1114;color:#f3f4f5;border:1px solid #545a62;
-  border-radius:9px;padding:.65em .8em;max-width:100%;box-shadow:none;
-}
-#ProfileEditShell .DialogInputLabelGroup {margin-block:.7em}
-#ProfileEditShell .DialogButton {border-radius:99px}
-#ProfileEditShell .DialogButton.Primary {background:#e1e4e8;color:#15171b}
-.profile_edit_page :is(a,button,input,textarea,select,[tabindex]):is(:focus-visible,.gpfocus) {
-  outline:2px solid white!important;outline-offset:2px;box-shadow:0 0 0 4px #545b66!important;
-}
-@media(max-width:700px) {
-  #ProfileEditShell div:has(> div > a[href*="/edit/info"]) {grid-template-columns:minmax(0,1fr)}
-  #ProfileEditShell div:has(> a[href*="/edit/info"]) {display:flex;flex-wrap:wrap;gap:.2em}
-  .profile_edit_page .profile_small_header_texture {flex-wrap:wrap}
-}
-@media(prefers-reduced-motion:reduce) {
-  .profile_edit_page .profile_small_header_bg::before {animation:none}
-  #ProfileEditShell a[href*="/edit/"] {transition:none}
-}
-.profile_edit_page .responsive_page_content {background:transparent!important}
-.profile_edit_page #profile_edit_main_content .profile_small_header_texture {
-  max-width:none!important;width:100%!important;background:transparent!important;
-  padding-inline:var(--edge)!important;
-}
+#ProfileEditShell [data-ghe-body] .DialogButton.Primary,#ghe-confirm button:focus{background:#edf0f4!important;color:#121419!important}
+#ProfileEditShell [data-ghe-body] div:has(>button.Primary){display:flex;justify-content:flex-end;gap:.7em;padding:1em .4em!important;margin-top:1em;background:none!important;border-top:1px solid var(--line)}
+#ProfileEditShell [data-ghe-body] div:has(>button.Primary)>button{width:auto!important;min-width:8em;margin:0!important;flex:none}
+#ProfileEditShell .ProfilePrivacyHeader{display:flex;align-items:center;gap:1em;justify-content:space-between;border-top:1px solid var(--line);padding:.7em 0}
+#ProfileEditShell .ProfilePrivacyRoot_Indent{padding:0;margin:0}
+#ProfileEditShell .ProfilePrivacyHR{display:none}
+#ProfileEditShell [data-ghe-grid]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8em;padding:.45em!important;overflow:visible!important;max-height:none!important;margin:.5em 0!important}
+#ProfileEditShell [data-ghe-grid]>[data-ghe-tile]{width:100%!important;box-sizing:border-box!important;margin:0!important;min-width:0!important;position:relative;border-radius:.22em;overflow:hidden;transform:none!important;background-color:#ffffff09;color:#eceef0}
+#ProfileEditShell [data-ghe-grid] img{max-width:100%;object-fit:contain}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-grid]{grid-template-columns:repeat(5,minmax(0,1fr))}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-tile]{aspect-ratio:1;height:auto!important;padding:0!important}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-tile] img{width:100%!important;height:100%!important}
+html[data-ghe=avatar] #ProfileEditShell div:has(>input[type=file]){width:46%!important;max-width:none!important;float:none!important;margin:auto 0 auto auto!important;font-size:.86em;color:var(--muted)}
+html[data-ghe=avatar] #ProfileEditShell div:has(>div>input[type=file]){display:flex;align-items:center;justify-content:space-between;gap:1em;background:none;margin:1em 0}
+html[data-ghe=avatar] #ProfileEditShell div:has(>div>input[type=file])>div:not(:has(input)):not(:first-child){display:none}
+html[data-ghe=avatar] #ProfileEditShell div:has(>[data-ghe-grid]){background:#ffffff05!important;padding:.8em;margin:.65em 0}
+html[data-ghe=favoritegroup] #ProfileEditShell [data-ghe-grid],html[data-ghe=favoritebadge] #ProfileEditShell [data-ghe-grid]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ProfileEditShell [data-ghe-grid]>[data-ghe-preview]{box-shadow:inset 0 0 0 2px #cae4fd}
+#ProfileEditShell [data-ghe-tile]:is([data-ghe-equipped],[data-ghe-preview]):after{position:absolute;right:.4em;top:.4em;padding:.2em .55em;background:#101215ec;color:white;content:"Equipped";font-size:.68em;border-radius:.2em}
+#ProfileEditShell [data-ghe-tile][data-ghe-preview]:after{content:"Preview"}
+html[data-ghe] #ProfileEditShell :is(a,button,[tabindex],input,textarea,select):focus,html[data-ghe] :is(#ghe-back,#ghe-confirm button):focus{outline:2px solid #f2f7ff!important;outline-offset:2px!important;box-shadow:0 0 0 4px #bbcddd2b!important}
+html[data-ghe] #ProfileEditShell [data-ghe-nav] a:is(:hover,:focus){color:white;background:linear-gradient(110deg,#ffffff32,#ffffff10)}
+#ghe-hints{position:fixed;right:var(--edge);bottom:2vh;display:flex;align-items:center;gap:.55em;pointer-events:none}
+html[data-ghe] #ghe-hints{font-size:calc(var(--unit)*.83)!important}
+#ghe-hints kbd{display:grid;place-items:center;margin-left:1.2em;width:1.36em;height:1.36em;border-radius:50%;font:600 1em/1 sans-serif;background:#eee;color:#101215}
+#ghe-confirm{padding:2em;background:#1c1f24;border:1px solid var(--line);border-radius:.6em;max-width:80vw}
+#ghe-confirm::backdrop{background:#050608aa}
+#ghe-confirm h2{font-weight:350}
+#ghe-confirm p{color:var(--muted);margin:1em 0 1.5em}
+#ghe-confirm button{margin-right:.6em}
+@media(max-aspect-ratio:4/3){html[data-ghe]{--edge:4vw}#ProfileEditShell [data-ghe-layout]{grid-template-columns:31% minmax(0,1fr);gap:2vw}#ProfileEditShell [data-ghe-grid]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* The outer editor owns scrolling. Steam's inventory also has an inner scrollbar. */
+#ProfileEditShell [data-ghe-body] div:has(>[data-ghe-grid]){height:auto!important;max-height:none!important;overflow:visible!important}
+#ProfileEditShell [data-ghe-body] [data-ghe-grid]{height:auto!important}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-grid]>div:not([role]){display:none}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-body] button.DialogButton{box-sizing:border-box!important;max-width:100%!important}
+html[data-ghe=avatar] #ProfileEditShell .DialogBodyText+div>div:first-child>div:not(:first-child){display:none}
+html[data-ghe=avatar] #ProfileEditShell .DialogBodyText+div>div:first-child{padding:.6em;margin-left:1em}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-grid]{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-ghe=goldenprofile] #ProfileEditShell .DialogBody img{max-width:100%;max-height:25vh;object-fit:contain}
+html[data-ghe=goldenprofile] #ProfileEditShell .DialogBody div:has(>img:not([loading])){display:grid;grid-template-columns:35% 1fr;align-items:center;gap:.6em}
+html[data-ghe=goldenprofile] #ProfileEditShell .DialogBody img:not([loading]){grid-row:span 2}
+#ProfileEditShell [data-ghe-body] .ProfilePrivacyHeader{color:#eef1f5}
+#ProfileEditShell [data-ghe-body] button.ProfilePrivacyDropDown{width:48%!important;flex:none!important}
+#ProfileEditShell [data-ghe-body] .DialogDropDown_Arrow svg{fill:#dadfe4!important}
+#ProfileEditShell [data-ghe-body] form .DialogInputLabelGroup :is(.DialogLabel,input,button){font-weight:400!important}
+#ProfileEditShell [data-ghe-body] form .DialogInputLabelGroup :is(.DialogInput,.DialogDropDown){background:transparent!important}
+#ProfileEditShell [data-ghe-body] form .DialogInputLabelGroup :is(.DialogInput,.DialogDropDown):focus{background:#ffffff0d!important}
+#ProfileEditShell [data-ghe-body] form label.DialogInputLabelGroup{padding:0 .8em!important;box-sizing:border-box}
+#ProfileEditShell [data-ghe-body] form .DialogInputLabelGroup>label>div:nth-child(3){grid-column:1/-1;font-size:.8em}
+html[data-ghe] .profile_small_header_texture>a:has(.profile_small_header_avatar){order:1;pointer-events:none}
+html[data-ghe] .profile_small_header_texture .profile_small_header_avatar{border-radius:50%;overflow:hidden;width:6.3vh;height:6.3vh}
+html[data-ghe] .profile_small_header_texture .profile_small_header_avatar .playerAvatar{height:100%!important;width:100%!important}
+html[data-ghe] .profile_small_header_texture .profile_small_header_avatar .profile_avatar_frame{display:none!important}
+html[data-ghe] .profile_small_header_texture .profile_small_header_location{font-size:calc(var(--unit)*1.8)!important}
+#ProfileEditShell div:has(>#ghe-preview){position:relative}
+#ghe-preview{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;background:#151719;gap:.9em;font:400 var(--unit)/1.35 "Motiva Sans",sans-serif;color:white;overflow:hidden}
+#ghe-preview img{width:100%;height:100%;object-fit:contain;border-radius:.25em}
+#ghe-preview[data-type=favoritebadge] img{width:auto}
+#ghe-preview:not([data-type=favoritebadge]) span{position:absolute;bottom:.3em;background:#080a0ecc;padding:.35em .75em}
+#ghe-preview span{max-height:3em;overflow:hidden}
+#ghe-confirm p{max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+html[data-ghe=settings] #ProfileEditShell .ProfilePrivacyHeader .ProfilePrivacyDropDown{color:#f5f6f8!important;box-sizing:border-box}
+html[data-ghe=settings] #ProfileEditShell .ProfilePrivacyHeader{color:#edf1f4!important;font-size:var(--unit)!important}
+html[data-ghe=settings] #ProfileEditShell .ProfilePrivacyDesc{font-size:calc(var(--unit)*.85)!important}
+html[data-ghe] :is([role=listbox],.contextMenu){background:#191c20!important;color:white!important;border-radius:.35em;box-shadow:0 12px 40px #0007}
+html[data-ghe] [role=listbox] [role=option]:focus{outline:2px solid white;outline-offset:-2px;background:#393c42!important;color:white}
+html[data-ghe] #ProfileEditShell [data-ghe-nav] a:focus:after{display:none!important}
+html[data-ghe] #ProfileEditShell [data-ghe-body] button.Primary:disabled{opacity:.5}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-body] .DialogBodyText+div>div:first-child{flex-shrink:0}
+html[data-ghe=avatar] #ProfileEditShell [data-ghe-body] :has(>input[type=file]){min-width:0}
+
+#ProfileEditShell [data-ghe-tile]:is([data-ghe-equipped],[data-ghe-preview]):after{z-index:2}
+html[data-ghe=theme] #ProfileEditShell [data-ghe-tile]:focus{outline:3px solid white!important;outline-offset:-4px!important}
+
+html[data-ghe] #ProfileEditShell [data-ghe-body]:focus{outline:none!important;box-shadow:none!important}
+html[data-ghe] #ProfileEditShell [data-ghe-body] [data-ghe-target]{outline:2px solid #f2f7ff!important;outline-offset:2px!important;box-shadow:0 0 0 4px #bbcddd2b!important}
+
+#ghe-draft{position:relative;background:#161c24;color:white;white-space:pre;overflow:hidden;padding:.45em .55em;margin-bottom:.4em;max-height:3.3em;line-height:1.2}
+#ghe-draft span{border-left:2px solid white}
+
+html[data-ghe] #ProfileEditShell :is(a,button,[tabindex],input,textarea,select):focus{outline:1px solid #f1f6ffed!important;outline-offset:2px!important;box-shadow:inset 0 1px #ffffff85,inset 0 0 0 100vmax #e7eeff0e,0 0 9px #d9edff30!important}

@@ -1,7 +1,7 @@
 /* Profile presentation over the signed-in Steam document. Never reconstruct account actions. */
 function isGameHubProfileURL(raw){try{const u=new URL(raw);return u.origin==='https://steamcommunity.com'&&!u.username&&!u.password&&/^\/(?:id\/[a-zA-Z0-9_-]+|profiles\/\d+)\/?$/.test(u.pathname)&&[...u.searchParams.keys()].every(k=>['l','snr','insideModal'].includes(k));}catch{return false;}}
 function installGameHubProfile(options,css){
- const doc=document,win=window,root=doc.documentElement,version=127,originalURL=location.href,previous=win.__gameHubStoreAppearance;
+ const doc=document,win=window,root=doc.documentElement,version=132,originalURL=location.href,previous=win.__gameHubStoreAppearance;
  if(!options.enabled||!isGameHubProfileURL(originalURL)||!root.classList.contains('GamepadMode')){previous?.dispose();return {applied:false,reason:'Native Steam profile'};}
  if(win.__gameHubStoreOriginalURL===originalURL)return {applied:false,reason:'Original Steam profile selected for this visit'};
  const ready=()=>{try{win.SteamClient?.BrowserView?.PostMessageToParent?.('GameHubProfileReady',location.href);}catch{}};
@@ -43,25 +43,35 @@ function installGameHubProfile(options,css){
  if(levelLink){move(levelLink,persona.parentElement);persona.after(levelLink);attr(levelLink,'class',levelLink.className+' ghp-name-level');attr(levelLink,'aria-label','Steam level '+(levelLink.querySelector('.friendPlayerLevelNum')?.textContent.trim()||levelLink.textContent.trim()));focusable(levelLink);}
 
  const badges=page.querySelector('.profile_badges');if(badges){move(badges,identity);attr(badges,'class',badges.className+' ghp-header-badges');badges.querySelectorAll('a').forEach(focusable);}
- if(status){move(status,persona.parentElement);attr(status,'class',status.className+' ghp-name-status');}
+ if(status){move(status,identity);attr(status,'class',status.className+' ghp-name-status');}
  for(const [kind,selector] of [['friends','.profile_friend_links'],['groups','.profile_group_links']]){
   const node=page.querySelector(selector),c=card(kind);if(node){move(node,c);node.querySelectorAll('a').forEach(focusable);}else c.append(link(kind[0].toUpperCase()+kind.slice(1),'/' + (kind==='badges'?'badges':kind) + '/'));
  }
- const friendCard=stats.querySelector('.ghp-friends'),friends=friendCard.querySelectorAll('.friendBlock');
- if(friends.length>3){const count=Number(friendCard.querySelector('.profile_count_link_total')?.textContent.trim());const more=link(Number.isFinite(count)&&count>3?'+'+(count-3):'More','/friends/','ghp-friend-more');friendCard.querySelector('.profile_topfriends')?.append(more);created.push(more);}
+ const friendCard=stats.querySelector('.ghp-friends');
+ const friendLabel=friendCard.querySelector('.profile_count_link');
+ const labelNode=[...friendLabel?.childNodes||[]].find(n=>n.nodeType===3&&n.textContent.trim()==='Friends');
+ if(labelNode){const original=labelNode.data;labelNode.data='Friends:';cleanups.push(()=>{labelNode.data=original});}
  const inventory=card('inventory'),inventoryLink=link('Inventory','/inventory/','ghp-inventory-link');inventoryLink.prepend(icon('inventory'));inventory.append(inventoryLink);
- // Four tall overview cards mirror the reference, using actual Steam data.
+ // Keep secondary destinations outside the overview row.
  const secondary=make('div','ghp-secondary');shell.append(secondary);
  secondary.append(stats.querySelector('.ghp-groups'),inventory);
  const collection=card('collection'),collectionLink=link('','/games/?tab=all','ghp-collection-link'),covers=make('div','ghp-collection-covers');collection.append(collectionLink);collectionLink.append(covers);
  const gameCountSource=page.querySelector('.profile_item_links a[href*="/games"] .profile_count_link_total');
- const collectionLabel=make('span','ghp-card-caption','Games');collectionLink.append(collectionLabel);
+ const collectionLabel=make('span','ghp-card-caption','Games:');collectionLink.append(collectionLabel);
  if(gameCountSource?.textContent.trim())collectionLabel.append(make('strong','',gameCountSource.textContent.trim()));
  const originalRecent=page.querySelector('.recent_games');
- for(const image of [...originalRecent?.querySelectorAll('.game_capsule')||[]].slice(0,3)){const copy=make('img');const gameId=image.closest('a')?.href.match(/\/app\/(\d+)/)?.[1];copy.src=gameId?`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${gameId}/library_600x900.jpg`:image.src;copy.alt='';copy.addEventListener('error',()=>{copy.src=image.src;},{once:true});covers.append(copy);}
+ for(const image of [...originalRecent?.querySelectorAll('.game_capsule')||[]].slice(0,3)){const tile=make('span','ghp-collection-tile'),copy=make('img');
+  const name=image.closest('.recent_game')?.querySelector('.game_name')?.textContent.trim()||'Game';
+  tile.textContent=name;tile.title=name;
+  const gameId=image.closest('a')?.href.match(/\/app\/(\d+)/)?.[1];
+  const urls=[gameId&&'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'+gameId+'/library_600x900.jpg',image.currentSrc||image.src].filter(Boolean);
+  copy.alt='';const next=()=>{if(urls.length)copy.src=urls.shift();else copy.remove();};copy.addEventListener('error',next);tile.append(copy);covers.append(tile);next();}
  stats.insertBefore(collection,friendCard);
- const trophies=card('trophy-overview'),trophyLink=link('','#ghp-achievements','ghp-overview-link');trophies.setAttribute('aria-label','Achievements');trophies.append(trophyLink);const trophyTop=make('div','ghp-overview-art');trophyTop.append(icon('trophy'));trophyLink.append(trophyTop);const trophyCaption=make('span','ghp-card-caption','Achievements');trophyCaption.append(make('strong','ghp-overview-total','View progress'));trophyLink.append(trophyCaption);stats.prepend(trophies);
- const awards=card('awards'),awardsNode=page.querySelector('.profile_awards');awards.setAttribute('aria-label','Profile Awards');if(awardsNode){move(awardsNode,awards);awardsNode.querySelectorAll('a').forEach(focusable);}else{const awardsLink=link('','/awards/','ghp-overview-link'),art=make('div','ghp-overview-art');art.append(icon('award'));awardsLink.append(art,make('span','ghp-card-caption','No profile awards displayed'));awards.append(awardsLink);}stats.insertBefore(awards,collection);
+ const trophies=card('trophy-overview'),trophyLink=link('','#ghp-achievements','ghp-overview-link');trophies.setAttribute('aria-label','Trophies earned:');trophies.append(trophyLink);const trophyTop=make('div','ghp-overview-art');trophyTop.append(icon('trophy'));trophyLink.append(trophyTop);const trophyCaption=make('span','ghp-card-caption','Trophies earned:');trophyCaption.append(make('strong','ghp-overview-total','—'));trophyLink.append(trophyCaption);stats.prepend(trophies);
+ const played=card('most-played'),playedLink=link('','/games/?tab=all','ghp-overview-link');
+ played.setAttribute('aria-label','Most played');
+ playedLink.append(make('div','ghp-play-list','Loading playtime…'),make('span','ghp-card-caption','Most played'));
+ played.append(playedLink);stats.insertBefore(played,collection);
  const about=make('section','ghp-about');about.append(make('h2','','About'));
  const biography=[...identity.querySelectorAll('.profile_summary:not(.mobile),.profile_header_summary:not(.mobile)')].find(n=>n.textContent.trim());
  if(biography){move(biography,about);shell.insertBefore(about,secondary);}
@@ -103,6 +113,7 @@ function installGameHubProfile(options,css){
  const axis=createScrollAxis('y',consoleMotion.scrollRate.y,()=>options.motion!==false&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches);
  const wheel=e=>{const pane=e.target.closest?.('.ghp-scroll-content');if(pane&&!e.target.closest('textarea,select,[role="dialog"]'))wheelVertical(axis,pane,e)};
  shell.addEventListener('wheel',wheel,{passive:false});cleanups.push(()=>{axis.stop();shell.removeEventListener('wheel',wheel)});
+ if(typeof connectProfileEditor==='function')cleanups.push(connectProfileEditor({doc,win,shell,tabs,axis,options:()=>options}));
  const stopNavigation=connectActivityNavigation(doc,()=>!disposed&&isGameHubProfileURL(location.href),{axis,region:'.ghp-shell,[data-ghp-remaining]',targets:'[data-ghp-focus],[data-ghp-remaining] a[href],[data-ghp-remaining] button,[data-ghp-remaining] textarea,[data-ghp-remaining] [contenteditable=true],[data-ghp-remaining] [role="button"]',focusClass:'ghp-focus',gridNavigation:true,cardSelector:'[data-ghp-card]'});
  // Profile cards own their reflection; do not layer the floating feed outline over them.
  const stopGloss=()=>{};

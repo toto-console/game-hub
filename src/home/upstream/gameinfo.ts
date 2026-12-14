@@ -57,7 +57,8 @@ async function achievementsFor(app:App):Promise<Achievements|null>{
  * home row doesn't start a lookup for every tile that passes by.
  */
 function useDelayed<T>(app: App | undefined, delayMs: number, load: ((app: App) => Promise<T | null>) | null) {
-  const [value, setValue] = useState<Loadable<T>>({ state: "loading" });
+  const [record, setRecord] = useState<{id?:number;value:Loadable<T>}>({value:{state:"loading"}});
+  const setValue=(value:Loadable<T>)=>setRecord({id:app?.appid,value});
   useEffect(() => {
     if (!app || !load) {
       setValue({ state: "done", value: null });
@@ -78,7 +79,7 @@ function useDelayed<T>(app: App | undefined, delayMs: number, load: ((app: App) 
       window.clearTimeout(timer);
     };
   }, [app?.appid]);
-  return value;
+  return record.id===app?.appid?record.value:{state:'loading' as const};
 }
 
 export function useHltb(app: App | undefined): Loadable<HltbTimes> {

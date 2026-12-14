@@ -18,6 +18,44 @@ class Plugin:
 
     steamcord_install_offer = None
 
+    _square_pause = 0.0
+
+    async def store_square(self, appid: int) -> str:
+        # Credentials stay in the Decky process. No authenticated redirects.
+        import time
+        import http.client
+        key = os.environ.get("STEAMGRIDDB_API_KEY", "").strip()
+        if not key or type(appid) is not int or not 0 < appid < 2**32:
+            return ""
+        if time.monotonic() < self._square_pause:
+            return ""
+        self._square_pause = time.monotonic() + 1
+
+        def lookup():
+            conn = http.client.HTTPSConnection("www.steamgriddb.com", timeout=3)
+            try:
+                path = f"/api/v2/grids/steam/{appid}?dimensions=1024x1024,512x512&types=static&nsfw=false&humor=false&epilepsy=false"
+                conn.request("GET", path, headers={"Authorization": "Bearer " + key})
+                response = conn.getresponse()
+                if response.status == 429:
+                    delay = response.getheader("Retry-After", "60")
+                    self._square_pause = time.monotonic() + max(60, int(delay) if delay.isdigit() else 60)
+                if response.status != 200:
+                    return ""
+                data = json.loads(response.read(512000)).get("data", [])
+                for size in (1024, 512):
+                    for row in data:
+                        if row.get("width") == row.get("height") == size and not any(
+                            row.get(flag) for flag in ("nsfw", "humor", "epilepsy", "animated")
+                        ) and row.get("url", "").startswith("https://cdn2.steamgriddb.com/grid/"):
+                            return row["url"]
+            except (OSError, ValueError, TypeError, AttributeError, http.client.HTTPException):
+                pass
+            finally:
+                conn.close()
+            return ""
+        return await asyncio.to_thread(lookup)
+
     async def retro_connect(self, account, username, key):
         from retro_achievements import connect
         return await asyncio.to_thread(connect, decky.DECKY_PLUGIN_SETTINGS_DIR, account, username, key)
@@ -161,6 +199,10 @@ class Plugin:
             return await self.store_appearance_adapter.update(str(url), options if isinstance(options, dict) else {})
         except Exception:
             return {'applied': False, 'reason': 'Store theme resources unavailable; native Steam remains available'}
+
+    async def profile_stats_ready(self, owner, url, account, stats):
+        if self.store_appearance_adapter:
+            await self.store_appearance_adapter.deliver_stats(owner, url, account, stats)
 
     async def profile_cover_ready(self, owner, url, id, src):
         if self.store_appearance_adapter:

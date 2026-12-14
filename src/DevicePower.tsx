@@ -48,7 +48,7 @@ export function useDevicePower(){
 export function PowerGlyph({device}:{device?:Device}){
  const percent=device?.percent;
  const bars=percent!=null?Math.ceil(percent/33.34):['Empty','Low','Medium','Full'].indexOf(device?.level??'');
- return <svg aria-hidden="true" className="gcc-device-power-icon" viewBox="0 0 58 40" fill="currentColor">
+ return <svg aria-hidden="true" className="gcc-device-power-icon" viewBox={device?.deck?"-5 -2 58 40":"-11 1 58 40"} overflow="visible" fill="currentColor">
  {device?.deck?<g stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="6" width="42" height="24" rx="6"/><rect x="12" y="9" width="23" height="18" rx="1"/><circle cx="8" cy="15" r="1"/><circle cx="40" cy="16" r="1"/></g>:<><text x="18" y="9" fontSize="10" textAnchor="middle">{device?.index}</text><path fillRule="evenodd" d="M10 13h16q5 0 7 14 1 7-7 0H11q-9 8-8 1 2-15 7-15zm1 3v3H8v2h3v3h2v-3h3v-2h-3v-3zm13 1a1.5 1.5 0 1 0 .01 0zm4 4a1.5 1.5 0 1 0 .01 0z"/></>}
  {device?.wired?<path d="M41 22h3v5h4v-5h3v5h2v3a6 6 0 0 1-5 6v3h-3v-3a6 6 0 0 1-5-6v-3h1z"/>:(device?.deck||device?.wireless||percent!=null||bars>=0)&&<g><rect x="29" y="23" width="26" height="14" rx="2" fill="#191c23" stroke="currentColor" strokeWidth="1.6"/><path d="M56 27h2v6h-2z"/>{percent!=null||device?.deck?<text x="42" y="33.5" fill="white" fontSize="9" fontWeight="700" textAnchor="middle">{percent!=null?percent+'%':'—'}</text>:Array.from({length:Math.max(0,bars)},(_,i)=><rect key={i} x={32+7*i} y="26" width="5" height="8" fill="white"/>)}</g>}
  </svg>
@@ -63,7 +63,7 @@ export function PowerMenu({devices,controls,close,settings}:{devices:Device[];co
  return <div ref={root} className="gcc-settings gcc-device-menu" role="dialog" aria-label="Battery"><h1>Battery</h1>{devices.map((d,i)=><div className="gcc-power-row" key={i}><PowerGlyph device={d}/><span>{d.name}<small>{d.wired?'Wired connection':d.percent!=null?d.percent+'%':d.level??'Battery level unavailable'}</small></span></div>)}{!devices.length&&<p>No device power information available.</p>}<Group><Button className="gcc-utility" onClick={settings}>Controller settings</Button><Button className="gcc-utility" onClick={close}>Back</Button></Group></div>
 }
 export const powerCSS=`
-#game-hub-control-center .gcc-dock .gcc-dock-item>svg.gcc-device-power-icon{width:3.3vw!important;height:2.5vw!important}
+#game-hub-control-center .gcc-dock .gcc-dock-item>svg.gcc-device-power-icon{overflow:visible!important;width:3.3vw!important;height:2.5vw!important}
 #game-hub-control-center .gcc-device-menu{inset:auto 8% 23% auto;width:27%;height:auto;max-height:58vh;overflow:auto;z-index:4}
 .gcc-device-menu .gcc-power-row{display:flex;align-items:center;gap:1vw;margin:1vh 0}.gcc-power-row svg{width:3.8vw}.gcc-power-row small{display:block;opacity:.75}.gcc-device-menu .gcc-utility{width:100%}
 `;

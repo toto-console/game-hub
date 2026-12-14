@@ -73,6 +73,22 @@ export function bindStoreDirections(root:HTMLElement){
   const row=(event.target as HTMLElement).closest<HTMLElement>('.cs-story');
   if(row)row.toggleAttribute('data-story-focus',event.type==='focusin');
  };
+ // Chromium normally reveals the entire focused card on mouse-down. For
+ // clipped rows that moves the click target away before mouse-up.
+ const focusCard=(event:MouseEvent)=>{
+  if(event.button!==0||event.defaultPrevented)return;
+  const card=(event.target as HTMLElement).closest<HTMLElement>('.cs-game,.cs-promotion,.cs-browse-tile,[data-media]');
+  if(!card||!root.contains(card))return;
+  event.preventDefault();
+  // Steam's own focus handler may scroll synchronously even when Chromium
+  // honors preventScroll. Restore only the affected axes before mouse-up.
+  const pane=card.closest<HTMLElement>('.cs-scroll'),rail=card.closest<HTMLElement>('.strip');
+  const top=pane?.scrollTop,left=rail?.scrollLeft;
+  card.focus({preventScroll:true});
+  if(pane&&top!==undefined&&pane.scrollTop!==top)pane.scrollTop=top;
+  if(rail&&left!==undefined&&rail.scrollLeft!==left)rail.scrollLeft=left;
+ };
+ root.addEventListener('mousedown',focusCard,true);
  root.addEventListener('wheel',stop,{passive:true});
  root.addEventListener('pointerdown',stop,true);
  root.addEventListener('gh-store-view-change',stop);
@@ -80,5 +96,5 @@ export function bindStoreDirections(root:HTMLElement){
  root.addEventListener('focusout',markFocus);
  root.addEventListener('vgp_ondirection',move,true);
  root.addEventListener('keydown',move,true);
- return()=>{stop();root.removeEventListener('wheel',stop);root.removeEventListener('pointerdown',stop,true);root.removeEventListener('gh-store-view-change',stop);root.removeEventListener('focusin',markFocus);root.removeEventListener('focusout',markFocus);root.removeEventListener('vgp_ondirection',move,true);root.removeEventListener('keydown',move,true);};
+ return()=>{stop();root.removeEventListener('mousedown',focusCard,true);root.removeEventListener('wheel',stop);root.removeEventListener('pointerdown',stop,true);root.removeEventListener('gh-store-view-change',stop);root.removeEventListener('focusin',markFocus);root.removeEventListener('focusout',markFocus);root.removeEventListener('vgp_ondirection',move,true);root.removeEventListener('keydown',move,true);};
 }

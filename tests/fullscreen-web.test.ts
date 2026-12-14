@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {compatibleSteamPage,connectFullscreenWeb,openGameHubWeb,restoreOriginalWeb,type WebWindow} from '../src/fullscreen-web';
+import {sameEditor,compatibleSteamPage,connectFullscreenWeb,openGameHubWeb,restoreOriginalWeb,type WebWindow} from '../src/fullscreen-web';
 import type {PatchFunction} from '../src/social-entry';
 import {defaults,loadSettings,saveSettings} from '../src/settings';
 const original=Symbol();
@@ -192,4 +192,30 @@ it('keeps one cover from selection through browser attachment and ignores stale 
  expect(document.querySelector('#game-hub-profile-loading')).toBe(cover);
  x.emit('message','GameHubProfileReady',target);
  expect(document.querySelector('#game-hub-profile-loading')).toBeNull();
+});
+
+it('recognizes Community history changes within the same validated profile editor only',()=>{
+ const root='https://steamcommunity.com/id/example/edit';
+ for(const tab of ['info','avatar','background','miniprofile','theme','goldenprofile','favoritebadge','favoritegroup','settings']){
+  expect(sameEditor(root,root+'/'+tab)).toBe(true);
+ }
+ for(const url of [root+'?token=secret',root+'/account',root.replace('example','another'),root.replace('https:','http:')]){
+  expect(sameEditor(root,url)).toBe(false);
+ }
+});
+
+it('focuses the current Community editor without stealing focus from other Steam surfaces',()=>{
+ const {view,browser,main,route,emit,load}=setup(true,true);
+ const focus=vi.fn();
+ Object.assign(view,{SetFocus:focus});
+ browser.URL=browser.DisplayURL='https://steamcommunity.com/id/example/edit/info';
+ route('/steamweb');load();
+ const request=()=>emit('message','GameHubEditorFocus','https://steamcommunity.com/id/example/edit/avatar');
+ request();expect(focus).toHaveBeenCalledWith(true);
+ emit('message','GameHubEditorFocus','https://steamcommunity.com/id/another/edit/info');
+ main.VirtualKeyboardManager={IsShowingVirtualKeyboard:{Value:true}};request();
+ main.VirtualKeyboardManager=undefined;main.MenuStore.GetOpenSideMenu=()=>1;request();
+ main.MenuStore.GetOpenSideMenu=()=>0;main.GetShowingGlobalModal=()=>true;request();
+ main.GetShowingGlobalModal=()=>false;route('/library/home');request();
+ expect(focus).toHaveBeenCalledTimes(1);
 });

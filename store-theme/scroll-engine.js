@@ -9,6 +9,11 @@ const consoleMotion = {
     easeOut: 'cubic-bezier(.18,.68,.24,1)',
     crossfade: 'cubic-bezier(.26,.06,.27,1)',
 };
+/** Exact critically damped step shared by scrolling and card geometry. */
+function advanceMotion(position, velocity, target, rate, dt) {
+    const offset = position - target, drive = velocity + rate * offset, decay = Math.exp(-rate * dt);
+    return { position: target + (offset + drive * dt) * decay, velocity: (velocity - rate * drive * dt) * decay };
+}
 /** A critically damped scroll. Retargeting changes only the destination, so a
  * reversal decelerates from the velocity actually on screen. */
 function createScrollAxis(axis, rate, motionAllowed) {
@@ -31,9 +36,7 @@ function createScrollAxis(axis, rate, motionAllowed) {
         }
         const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
         last = now;
-        const offset = position - target, drive = velocity + rate * offset, decay = Math.exp(-rate * dt);
-        position = target + (offset + drive * dt) * decay;
-        velocity = (velocity - rate * drive * dt) * decay;
+        ({ position, velocity } = advanceMotion(position, velocity, target, rate, dt));
         if (Math.abs(position - target) < .35 && Math.abs(velocity) < 8) {
             write(el, target);
             stop();

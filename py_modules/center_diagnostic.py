@@ -15,6 +15,11 @@ def sanitize(report):
     for field,pattern in [('steamVersion',r'[0-9]{7,12}'),('deckyVersion',r'v?[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:-(?:pre|rc|beta)[.-]?[0-9]{1,4})?')]:
         value=report.get(field)
         if isinstance(value,str) and re.fullmatch(pattern,value):result[field]=value
+    channel=report.get('steamChannel')
+    result['steamChannel']=channel if channel in ('stable','beta') else 'unknown'
+    caps=report.get('capabilities')
+    keys=('scopes','exports','backend','menu','overlays','raiseGame','navigation','gamepads','audioLoader','blur','resize')
+    result['capabilities']={k:caps[k] for k in keys if isinstance(caps.get(k),bool)} if isinstance(caps,dict) else {}
     modes=('esm-available','webpack-available')
     result['discovery']=report.get('discovery') if report.get('discovery') in modes else 'unknown'
     events=('initializing','main-ready','overlay-ready','route-native','route-gamehub','game-start','game-stop','settings-unavailable','menu-native','menu-fallback','home-recovered','post-game-return','window-bind-failed','center-hook-failed','route-registration-failed')

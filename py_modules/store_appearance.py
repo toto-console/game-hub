@@ -39,12 +39,29 @@ def document_url(raw):
         return ''
 
 
+def same_renderer(actual, requested):
+    # Steam's Big Picture browser may keep /edit/info while Community uses
+    # pushState to select /edit/avatar in that very same renderer.
+    if document_url(actual) == document_url(requested):
+        return True
+    if not (allowed_url(actual) and allowed_url(requested)):
+        return False
+    a, b = urlsplit(actual), urlsplit(requested)
+    return (a.netloc == b.netloc == 'steamcommunity.com'
+            and bool(EDITOR_PATH.fullmatch(a.path) and EDITOR_PATH.fullmatch(b.path))
+            and a.path.rsplit('/edit', 1)[0] == b.path.rsplit('/edit', 1)[0])
+
+
 class StoreAppearance:
     def __init__(self, plugin_dir):
         assets = Path(plugin_dir) / 'store-theme'
         self.css = (assets / 'native.css').read_text(encoding='utf-8') + '\n' + (assets / 'activity.css').read_text(encoding='utf-8') + '\n' + (assets / 'profile-achievements.css').read_text(encoding='utf-8') + '\n' + (assets / 'profile.css').read_text(encoding='utf-8')
-        self.script = '\n'.join((assets / name).read_text(encoding='utf-8') for name in ('scroll-engine.js','focus-gloss.js','activity-navigation.js','profile-tabs.js','profile.js','document.js'))
+        self.script = '\n'.join((assets / name).read_text(encoding='utf-8') for name in ('scroll-engine.js','focus-gloss.js','activity-navigation.js','trophy-rules.js','profile-tabs.js','profile.js','document.js'))
+        keyboard = (assets / 'compact-keyboard.js').read_text(encoding='utf-8').replace('export function compactKeyboard', 'function compactKeyboard')
+        self.editor_script = keyboard + '\n' + '\n'.join((assets / name).read_text(encoding='utf-8') for name in ('scroll-engine.js','profile-editor.js'))
         self.editor_css = (assets / 'profile-editor.css').read_text(encoding='utf-8')
+        self.profile_script = self.script + '\n' + keyboard + '\nconst gameHubEditorCSS=' + json.dumps(self.editor_css) + ';\n' + '\n'.join(
+            (assets / name).read_text(encoding='utf-8') for name in ('profile-editor.js', 'profile-transition.js'))
         self.lock = asyncio.Lock()
         self.revisions = {}
         self.requests = {}
@@ -112,7 +129,11 @@ class StoreAppearance:
     def profile_bootstrap(self, opts):
         # Execute before paint on subsequent profile documents in this owned renderer.
         # Unknown/protected routes never get concealed. A bounded guard fails open.
-        return '(()=>{\n' + self.script + '\n' + '''
+        return '(()=>{if(window!==window.top)return;\n' + self.profile_script + '\n' + '''
+if(location.origin==='https://steamcommunity.com' && /^\\/(?:my|id\\/[a-zA-Z0-9_-]+|profiles\\/[0-9]+)\\/edit(?:\\/[a-z]+)?\\/?$/.test(location.pathname)){
+ ''' + self.editor_script + '''
+ installProfileEditor('''+json.dumps(opts)+','+json.dumps(self.editor_css)+''');return;
+}
 if(!isGameHubProfileURL(location.href))return;
 let done=false,observer,timer;
 const release=()=>{done=true;observer?.disconnect();clearTimeout(timer);document.getElementById('ghp-loading-guard')?.remove();};
@@ -146,6 +167,8 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
         revision = self.revisions.get(owner, 0) + 1
         self.revisions[owner] = revision
         opts = {k: options.get(k) is True for k in ('enabled','backgrounds','motion','gloss','subtle')}
+        if options.get('shoulders') in ('L1', 'L', 'LB'):
+            opts['shoulders'] = options['shoulders']
         active = opts['enabled'] and allowed_url(url)
         if active:
             self.requests[owner] = document_url(url)
@@ -160,14 +183,14 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
                     if active or self.requests:
                         async with session.get('http://127.0.0.1:8080/json', allow_redirects=False) as response:
                             targets = await response.json()
-                    current_ids = {t.get('id') for t in targets if t.get('type') == 'page' and document_url(t.get('url', '')) in self.requests.values()}
+                    current_ids = {t.get('id') for t in targets if t.get('type') == 'page' and any(same_renderer(t.get('url', ''), r) for r in self.requests.values())}
                     # Keep the current document's style and shell alive across repeat events.
                     for target_id, endpoint in list(self.owned.items()):
                         if target_id in current_ids:
                             continue
                         try:
                             await self.stop_preload(target_id)
-                            await self.evaluate(session, endpoint, "document.getElementById('gh-editor-style')?.remove(); window.__gameHubStoreAppearance?.dispose(); true")
+                            await self.evaluate(session, endpoint, "window.__ghEditor?.dispose();document.getElementById('gh-editor-style')?.remove(); window.__gameHubStoreAppearance?.dispose(); true")
                             self.owned.pop(target_id, None)
                         except Exception:
                             pass  # Retry cleanup on the next request if the renderer still exists.
@@ -182,17 +205,15 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
                         return {'applied':False, 'reason':'Newer Store navigation pending'}
                     result = {'applied':False, 'reason':'Store renderer not ready; reopen Store to retry'}
                     for target in targets:
-                        if target.get('type') != 'page' or document_url(target.get('url', '')) != document_url(url):
+                        if target.get('type') != 'page' or not same_renderer(target.get('url',''), url):
                             continue
                         endpoint = target.get('webSocketDebuggerUrl', '')
                         # Recheck the actual renderer location; a target can navigate after enumeration.
-                        expression = '(()=>{if(location.href.split("#")[0]!==' + json.dumps(document_url(url)) + ')return {applied:false,reason:"Store navigation changed"};\n' + self.script + '\nreturn installGameHubStore(' + json.dumps(opts) + ',' + json.dumps(self.css) + ');})()'
+                        expression = '(()=>{if(location.href.split("#")[0]!==' + json.dumps(document_url(url)) + ')return {applied:false,reason:"Store navigation changed"};\n' + (self.profile_script if urlsplit(url).hostname == 'steamcommunity.com' else self.script) + '\nreturn installGameHubStore(' + json.dumps(opts) + ',' + json.dumps(self.css) + ');})()'
                         if EDITOR_PATH.fullmatch(urlsplit(url).path):
-                            # Style Steam's live controls in place, including React category changes.
-                            expression = ("(()=>{if(location.href.split('#')[0]!==" + json.dumps(document_url(url))
-                                          + "||!document.head)return {applied:false};let s=document.getElementById('gh-editor-style');"
-                                          + "if(!s){s=document.createElement('style');s.id='gh-editor-style';document.head.append(s)}"
-                                          + "s.textContent=" + json.dumps(self.editor_css) + ";return {applied:true,reason:'Profile editor styled'};})()")
+                            expression = ("(()=>{if(location.href.split('#')[0]!==" + json.dumps(document_url(target['url']))
+                                          + ")return {applied:false};\n" + self.editor_script
+                                          + "\nreturn installProfileEditor(" + json.dumps(opts) + "," + json.dumps(self.editor_css) + ");})()")
                         result = await self.evaluate(session, endpoint, expression) or result
                         if result.get('applied'):
                             self.owned[target['id']] = endpoint
@@ -213,9 +234,22 @@ observer=new MutationObserver(attempt);observer.observe(document,{childList:true
                 or not isinstance(src, str) or len(src) > 300000
                 or not src.startswith(('https://', 'data:image/png;base64,'))):
             return
-        detail = json.dumps({'id': appid, 'src': src})
+        await self.profile_event(page, 'gamehub-profile-cover', {'id': appid, 'src': src})
+
+    async def deliver_stats(self, owner, url, account, stats):
+        page = document_url(url)
+        keys = ('Platinum', 'Gold', 'Silver', 'Bronze', 'total', 'level', 'percent')
+        if (self.requests.get(owner) != page or not allowed_url(page)
+                or urlsplit(page).hostname != 'steamcommunity.com'
+                or not isinstance(account, str) or not re.fullmatch(r'7656119\d{10}', account)
+                or not isinstance(stats, dict) or not all(type(stats.get(k)) is int and stats[k] >= 0 for k in keys)):
+            return
+        await self.profile_event(page, 'gamehub-profile-stats', {'account': account, **{k: stats[k] for k in keys}})
+
+    async def profile_event(self, page, event, data):
+        detail = json.dumps(data)
         expression = ('if(location.href.split("#")[0]===' + json.dumps(page)
-                      + '){document.dispatchEvent(new CustomEvent("gamehub-profile-cover",{detail:'
+                      + '){document.dispatchEvent(new CustomEvent(' + json.dumps(event) + ',{detail:'
                       + detail + '}))}')
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3)) as session:
             for endpoint in tuple(self.owned.values()):

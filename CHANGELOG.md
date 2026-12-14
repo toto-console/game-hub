@@ -1,3 +1,7 @@
+## 0.13.4-beta.1 · Unpublished compatibility test
+
+Shared glossy Control Center cards and velocity, fallback Steam service discovery, protected route registration and Resume, lower animation mutation overhead, and sanitized runtime capabilities. See [testing and rollback](docs/compatibility-0134.md). No new platform certification.
+
 ## 0.13.0-dev.105
 
 - Add the custom white Steam Machine icon before game activity and Online on Steam in quick-menu Friends rows.

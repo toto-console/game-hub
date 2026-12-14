@@ -1,6 +1,6 @@
 from pathlib import Path
 import json, hashlib, sys, zipfile
-root=Path.cwd();out=root.parent
+root=Path.cwd();out=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else root.parent
 sys.path.insert(0,str(root/'py_modules'))
 from package_platform import DISTRIBUTIONS
 version=json.loads((root/'package.json').read_text())['version']

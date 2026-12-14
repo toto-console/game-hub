@@ -51,8 +51,6 @@ export const css = `
 
 .gbs-root .gbs-list {padding:4px 12px 16px;max-height:55vh;overflow:auto;scroll-padding:10px;}
 
-.gbs-root .gbs-panel[aria-label="Steam friends"] {background:linear-gradient(145deg,rgba(235,240,245,.14),rgba(170,180,192,.04));border:1px solid #edf2fa45;box-shadow:inset 0 1px 0 #ffffff36,inset 0 0 28px #e5edff08,0 0 24px #dce9ff12;backdrop-filter:blur(4px);text-shadow:0 1px 3px #0009;}
-.gbs-root .gbs-panel[aria-label="Steam friends"] .gbs-friend[aria-pressed="true"] {background:linear-gradient(120deg,#f2f5fa20,#d1dae60a)!important;border-color:#f2f6ff66!important;box-shadow:inset 0 1px #ffffff29,0 0 14px #dfebff12;}
 .gbs-root .gbs-friend {display:flex;align-items:center;gap:14px;width:100%!important;border-color:transparent!important;background:transparent!important;padding:14px!important;margin:4px 0!important;}
 
 .gbs-root .gbs-friend[aria-pressed="true"] {background:#ffffff0d!important;border-color:#ffffff2b!important;}
@@ -375,6 +373,92 @@ export const css = `
 .gbs-root.gbs-room[data-ambient=false] .gbs-ambient{display:none}
 ${ambientCSS}
 
+/* Friends uses the full viewport below the tabs. Only the roster scrolls. */
+.gbs-root.gbs-room[data-friends=true] {
+  background:radial-gradient(ellipse at 30% 28%,#191a1c,transparent 65%),linear-gradient(125deg,#101113,#08090a);
+}
+.gbs-root.gbs-room[data-friends=true]>.gbs-ambient {
+  background:linear-gradient(115deg,transparent 6%,rgba(230,230,230,.025) 36%,transparent 61%);
+}
+.gbs-root[data-friends=true]>.gbs-ambient::before,.gbs-root[data-friends=true]>.gbs-ambient::after {content:none}
+.gbs-root[data-friends=true] .gbs-panel[aria-label="Steam friends"] {
+  display:flex;flex-direction:column;min-height:0;background:transparent;border:0;border-radius:0;box-shadow:none;
+}
+.gbs-root[data-friends=true] .gbs-panelhead {flex:none;padding:.5vh 1.2vw 1.5vh}
+.gbs-root[data-friends=true] .gbs-label {font-size:clamp(12px,1.65vh,22px);text-transform:none;letter-spacing:.07em}
+.gbs-root[data-friends=true] .gbs-list {
+  flex:1;min-height:0;max-height:none;padding:5px .6vw;overflow-y:auto;overscroll-behavior:contain;scroll-padding:5px;
+}
+.gbs-root[data-friends=true] .gbs-friend {
+  height:max(51px,7.5vh);margin:0!important;padding:2px 1.4vw!important;gap:1.1vw;
+}
+.gbs-root[data-friends=true] .gbs-friend[aria-pressed=true] {
+  background:rgba(210,210,215,.055)!important;border-color:#abaeb6!important;
+}
+.gbs-root[data-friends=true] .gbs-friend .gbs-avatar {
+  width:max(38px,6.3vh);height:max(38px,6.3vh);flex-basis:max(38px,6.3vh);
+}
+.gbs-root[data-friends=true] .gbs-person strong {font-size:clamp(15px,2.15vh,32px)}
+.gbs-root[data-friends=true] .gbs-person small {font-size:clamp(12px,1.6vh,24px)}
+@media(min-width:781px){
+  .gbs-root.gbs-room[data-friends=true] {padding:5.5vh 5vw 6.5vh;overflow:hidden}
+  .gbs-root[data-friends=true] .gbs-top {min-height:8vh;margin-bottom:2.6vh}
+  .gbs-root[data-friends=true] .gbs-tabs {min-height:8.3vh;align-items:center;margin-bottom:1.9vh}
+  .gbs-root.gbs-room[data-friends=true] .gbs-layout {
+    grid-template-columns:minmax(0,42fr) minmax(0,56fr);grid-template-rows:minmax(0,1fr);gap:1.7vw;overflow:visible;
+  }
+  .gbs-root[data-friends=true] .gbs-panel[aria-label="Steam friends"] {align-self:stretch}
+  .gbs-root[data-friends=true] .gbs-detail {align-self:start;min-height:min(58vh,100%);max-height:100%;overflow:auto}
+}
+@media(max-width:780px){
+  .gbs-root[data-friends=true] .gbs-list {flex:auto;max-height:45vh}
+}
+
+/* Theme only the social room. Profile media and presence keep their own palette. */
+.gbs-root.gbs-room>.gbs-room-background {
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(ellipse at 30% 28%,currentColor,transparent 75%);
+  transition:background-color 320ms ease,color 320ms ease;
+}
+.gbs-root.gbs-room[data-ambient=false]>.gbs-room-background {background-image:none}
+.gbs-root.gbs-room[data-motion=false]>.gbs-room-background {transition:none}
+@media(prefers-reduced-motion:reduce){.gbs-root.gbs-room>.gbs-room-background{transition:none}}
+.gbs-root.gbs-room .gbs-settings {min-height:0;overflow-y:auto;scroll-padding:12px;flex-shrink:1}
+.gbs-root .gbs-appearance {border-bottom:1px solid #ffffff26;padding-bottom:18px}
+.gbs-root .gbs-appearance .gbs-swatches {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:9px;margin:12px 0 16px}
+.gbs-root .gbs-swatch {display:flex;align-items:center;gap:8px;position:relative;font-size:14px!important;padding:9px!important}
+.gbs-root .gbs-swatch>span {width:24px;height:26px;border:1px solid #ffffff52;border-radius:5px;flex:none}
+.gbs-root .gbs-swatch>b {margin-left:auto}
+.gbs-root .gbs-swatch[aria-pressed=true] {border-color:#cbd6e6!important}
+.gbs-root .gbs-custom-color {margin:10px 0}
+.gbs-root .gbs-custom-color label {display:flex;align-items:center;gap:12px}
+.gbs-root.gbs-room[data-light=true] {--gbs-room-ink:#111722;--gbs-room-secondary:#354050}
+.gbs-root.gbs-room[data-light=true][data-custom-background=true] {--gbs-room-ink:#07090b;--gbs-room-secondary:#101215}
+.gbs-root.gbs-room[data-light=false][data-custom-background=true] :is(.gbs-person small,.gbs-label,.gbs-chevron,.gbs-tab) {color:#fff!important}
+.gbs-root.gbs-room[data-light=true] .gbs-top h1,
+.gbs-root.gbs-room[data-light=true] .gbs-tab,
+.gbs-root.gbs-room[data-light=true] .gbs-friend {color:var(--gbs-room-ink)!important}
+.gbs-root.gbs-room[data-light=true] .gbs-panelhead .gbs-label,.gbs-root.gbs-room[data-light=true] .gbs-person small,.gbs-root.gbs-room[data-light=true] .gbs-chevron {color:var(--gbs-room-secondary)}
+.gbs-root.gbs-room[data-light=true] .gbs-platform img {filter:brightness(0)}
+.gbs-root.gbs-room[data-light=true] .gbs-platform {color:var(--gbs-room-secondary);border-color:currentColor}
+.gbs-root.gbs-room[data-light=true] .gbs-tabs {border-bottom-color:#20273550}
+.gbs-root.gbs-room[data-light=true] :is(.gbs-friend,.gbs-tab)[aria-pressed=true] {border-color:#354050aa!important;background:#151b270c!important}
+.gbs-root.gbs-room[data-light=true] :is(.gbs-friend,.gbs-tab):is(:focus-visible,.gbs-focus,.gpfocus) {outline-color:#172331!important;box-shadow:0 0 0 4px #17233124!important}
+.gbs-root.gbs-room[data-light=true] .fp-screen[data-main=true],
+.gbs-root.gbs-room[data-light=true] :is(.gbs-messages,.gbs-party,.fp-screen,.gbs-settings) {background-color:#252d39;border-radius:12px}
+.gbs-root .gbs-detail .gbs-friend-trophies {width:min(100%,23em);margin:.2em 0 .85em;font-size:clamp(13px,1.7vh,22px);color:#f5f6fa;font-variant-numeric:tabular-nums}
+.gbs-root .gbs-friend-trophies .gbs-level-row,.gbs-root .gbs-friend-trophies .gbs-tier-row {display:flex;align-items:center;gap:.55em}
+.gbs-root .gbs-friend-trophies .gbs-level-badge {display:grid;place-items:center;width:2.1em;height:2.25em;clip-path:polygon(50% 0,96% 22%,88% 73%,50% 100%,12% 73%,4% 22%);background:linear-gradient(145deg,#d7ecf4,#6b879b 42%,#324859 55%,#91abbd);color:white}
+.gbs-root .gbs-level-badge svg {width:1.4em;height:1.4em}
+.gbs-root .gbs-level-row strong {font-size:1.65em;font-weight:400}
+.gbs-root .gbs-level-row small {color:#cbd3df}
+.gbs-root .gbs-level-progress {margin-left:auto;text-align:right;width:34%;font-size:1.1em}
+.gbs-root .gbs-level-progress progress {display:block;appearance:none;border:0;width:100%;height:3px;margin-top:.25em;border-radius:3px;overflow:hidden}
+.gbs-root .gbs-level-progress progress::-webkit-progress-bar {background:#ffffff38}
+.gbs-root .gbs-level-progress progress::-webkit-progress-value {background:#f3f8ff}
+.gbs-root .gbs-friend-trophies .gbs-tier-row {justify-content:space-between;margin-top:.55em;flex-wrap:wrap}
+.gbs-root .gbs-tier-row span {display:inline-flex;align-items:center;gap:.3em}
+.gbs-root .gbs-tier-row .gh-summary-trophy-art {width:1.4em;height:1.65em;object-fit:contain}
 /* Only the focused message owns the history highlight. */
 .gbs-root .gbs-chat-history:is(:focus,:focus-visible,.gbs-focus,.gpfocus){outline:none!important;box-shadow:none!important}
 .gbs-root .gbs-chat-bubble[data-message-id]{outline:none;transition:box-shadow .12s,filter .12s}

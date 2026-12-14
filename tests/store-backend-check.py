@@ -33,7 +33,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     def test_profile_overview_boundaries(self):
         for url in ['https://steamcommunity.com/id/example','https://steamcommunity.com/profiles/76561190000000000/?insideModal=0']:
             self.assertTrue(module.allowed_url(url))
-        for url in ['https://steamcommunity.com/id/example/edit','https://steamcommunity.com/id/example/inventory','https://steamcommunity.com/login','https://steamcommunity.com/id/example?token=x']:
+        self.assertTrue(module.allowed_url('https://steamcommunity.com/id/example/edit'))
+        for url in ['https://steamcommunity.com/id/example/edit/payments','https://steamcommunity.com/id/example/inventory','https://steamcommunity.com/login','https://steamcommunity.com/id/example?token=x']:
             self.assertFalse(module.allowed_url(url))
     async def test_endpoint_boundary(self):
         a=module.StoreAppearance(Path(__file__).resolve().parents[1])
@@ -76,6 +77,28 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await a.update(url,dict(enabled=True)))['applied'])
             self.assertTrue((await a.update(url+'#ghp-games',dict(enabled=True)))['applied'])
         self.assertEqual(len(calls),2);self.assertTrue(all('dispose(); true' not in s for s in calls))
+
+    async def test_editor_history_keeps_only_its_own_renderer(self):
+        url='https://steamcommunity.com/id/example/edit/'
+        self.assertTrue(module.same_renderer(url+'avatar',url+'info'))
+        for bad in ('https://steamcommunity.com/id/another/edit/avatar',url+'avatar?redirect=1',url+'payment',url.replace('https:', 'http:')+'settings'):
+            self.assertFalse(module.same_renderer(bad,url+'info'))
+        a=module.StoreAppearance(Path(__file__).resolve().parents[1])
+        calls=[]
+        async def evaluate(session,endpoint,script):
+            calls.append(script)
+            return {'applied':True}
+        async def targets(_):
+            return [dict(id='edit',type='page',url=url+'avatar',webSocketDebuggerUrl='ws://127.0.0.1:8080/devtools/page/edit')]
+        a.evaluate=evaluate
+        with patch.object(module.aiohttp,'ClientSession',lambda **kw:Session(),create=True),patch.object(Response,'json',targets):
+            self.assertTrue((await a.update(url+'info',dict(enabled=True,owner='main')))['applied'])
+            await a.update('',dict(owner='overlay'))
+            self.assertEqual(len(calls),1)
+            self.assertIn('installProfileEditor',calls[0])
+            self.assertIn(url+'avatar',calls[0])
+            await a.update('',dict(owner='main'))
+            self.assertIn('window.__ghEditor?.dispose()',calls[-1])
 
     async def test_one_window_does_not_dispose_another_windows_theme(self):
         a=module.StoreAppearance(Path(__file__).resolve().parents[1]);calls=[]

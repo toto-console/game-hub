@@ -1,3 +1,9 @@
+/** Exact critically damped step shared by scrolling and card geometry. */
+export function advanceMotion(position:number,velocity:number,target:number,rate:number,dt:number){
+ const offset=position-target,drive=velocity+rate*offset,decay=Math.exp(-rate*dt);
+ return {position:target+(offset+drive*dt)*decay,velocity:(velocity-rate*drive*dt)*decay};
+}
+
 /** A critically damped scroll. Retargeting changes only the destination, so a
  * reversal decelerates from the velocity actually on screen. */
 export function createScrollAxis(axis:'x'|'y',rate:number,motionAllowed:(el:HTMLElement)=>boolean){
@@ -13,9 +19,7 @@ export function createScrollAxis(axis:'x'|'y',rate:number,motionAllowed:(el:HTML
   const el=element,win=el?.ownerDocument.defaultView;
   if(!el?.isConnected||!win){stop();return;}
   const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
-  const offset=position-target,drive=velocity+rate*offset,decay=Math.exp(-rate*dt);
-  position=target+(offset+drive*dt)*decay;
-  velocity=(velocity-rate*drive*dt)*decay;
+  ({position,velocity}=advanceMotion(position,velocity,target,rate,dt));
   if(Math.abs(position-target)<.35&&Math.abs(velocity)<8){write(el,target);stop();return;}
   write(el,position);frame=win.requestAnimationFrame(step);
  }

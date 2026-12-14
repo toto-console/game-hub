@@ -3,11 +3,8 @@ import type {Controls} from './Panel';
 import {focusControl} from './navigation';
 import {createPortal} from 'react-dom';
 
-// Steam GamepadButton values: SECONDARY, OPTIONS and LSTICK_CLICK.
-const shortcuts:Record<number,string>={3:'Delete',4:'Space',15:'CapsLock'};
-const letters=['1234567890','qwertyuiop','asdfghjkl','zxcvbnm'];
-const symbols=['1234567890','!@#$%&*()?',"+-=/:;'\"_", '[]{}<>~'];
-const labels:Record<string,string>={Shift:'⇧',Delete:'⌫',Left:'◀',Right:'▶',Symbols:'#+=',Letters:'ABC'};
+import {compactKeyboard} from '../store-theme/compact-keyboard.js';
+const {shortcuts,labels,layout,editText,style}=compactKeyboard();
 
 type Props={Target?:Controls['Message'];label:string;placeholder:string;value:string;disabled?:boolean;onChange:(s:string)=>void;limit:number};
 export function ChatKeyboardInput({Target,label,placeholder,value,onChange,disabled,limit}:Props){
@@ -15,9 +12,7 @@ export function ChatKeyboardInput({Target,label,placeholder,value,onChange,disab
  const [open,setOpen]=useState(false),[shift,setShift]=useState(false),[symbol,setSymbol]=useState(false);
  const [caps,setCaps]=useState(false);
  const [[y,x],select]=useState([1,0]);const id=useId();
- const rows=(symbol?symbols:letters).map(row=>Array.from((shift!==caps)&&!symbol?row.toUpperCase():row));
- rows[2].push('Delete');rows[3].unshift('Shift');rows[3].push(',','.');
- rows.push([symbol?'Letters':'Symbols','Left','Space','Right','Done']);
+ const rows=layout(symbol,shift,caps);
  const Control=Target??'div';
  function close(){setOpen(false);focusControl(field.current?.closest('.gh-chat-target'))}
  function show(){if(disabled)return;field.current?.focus({preventScroll:true});select([1,0]);setSymbol(false);setShift(false);setCaps(false);setOpen(true)}
@@ -27,18 +22,9 @@ export function ChatKeyboardInput({Target,label,placeholder,value,onChange,disab
   if(key==='CapsLock'){setCaps(active=>!active);setShift(false);return}
   if(key==='Shift'){setShift(!shift);return}
   if(key==='Symbols'||key==='Letters'){setSymbol(!symbol);setShift(false);return}
-  let a=el.selectionStart??value.length,b=el.selectionEnd??a;
-  if(key==='Left'||key==='Right'){
-   const split=key==='Left'?Array.from(value.slice(0,a)).pop():Array.from(value.slice(b))[0];
-   const pos=key==='Left'?(a!==b?a:a-(split?.length??0)):(a!==b?b:b+(split?.length??0));
-   el.setSelectionRange(pos,pos);return;
-  }
-  if(key==='Delete'&&a===b)a-=Array.from(value.slice(0,a)).pop()?.length??0;
-  const insert=key==='Delete'?'':key==='Space'?' ':key;
-  if(value.length-(b-a)+insert.length>limit)return;
-  // Update the actual field and its selection together before the controlled render.
-  el.setRangeText(insert,a,b,'end');onChange(el.value);
-  if(shift&&insert.trim())setShift(false);
+  if(!editText(el,value,key,limit))return;
+  onChange(el.value);
+  if(shift&&key!=="Space"&&key!=="Delete"&&key.trim())setShift(false);
  }
  const actions=useRef({show,press,close,rows,y,x,open,disabled});
  actions.current={show,press,close,rows,y,x,open,disabled};
@@ -92,9 +78,5 @@ export function ChatKeyboardInput({Target,label,placeholder,value,onChange,disab
 const css=`
 .gh-chat-input{box-sizing:border-box;width:100%;padding:.65em .85em;border:1px solid #718092;border-radius:.35em;background:#1e2632;color:white;font:inherit}
 .gh-chat-target:focus .gh-chat-input,.gh-chat-target.gbs-message-focus .gh-chat-input,.gh-chat-input:focus{outline:2px solid #e5efff;outline-offset:1px}
-.gh-chat-keys{position:fixed;z-index:2147482000;box-sizing:border-box;width:min(47vw,610px);max-width:96vw;padding:.55em;background:linear-gradient(150deg,#323b48,#202832 75%);border:1px solid #768295;border-radius:4px;box-shadow:0 5px 18px #0007;color:white;font:500 clamp(12px,1.35vw,24px)/1.1 sans-serif}
-.gh-key-row{display:flex;gap:3px;margin:3px 0}
-.gh-key-row button{flex:1;min-width:0;height:clamp(23px,4.3vh,50px);padding:0;border:1px solid #65707e;border-radius:2px;background:#404955;color:#fff;font:inherit;cursor:pointer}
-.gh-key-row button[data-wide]{flex:4}.gh-key-row button[data-selected],.gh-key-row button:hover{background:#ebeff5;color:#17202b;box-shadow:0 0 0 1px white}
-@media(max-width:700px){.gh-chat-keys{width:min(92vw,430px)}}
+${style}
 `;

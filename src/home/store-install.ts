@@ -1,3 +1,4 @@
+import {steamExport} from '../runtime-compat';
 import {findModuleExport} from '@decky/ui';
 import {ownedProduct,requestFreeLicense} from './store-account';
 
@@ -6,10 +7,7 @@ export function installFolders():Folder[]{
  return Array.from((window as any).installFolderStore?.MountedInstallFolders??[]).filter((f:any)=>f?.bIsMounted&&Number.isInteger(f.nFolderIndex)) as Folder[];
 }
 function discover(test:(v:any)=>boolean):any{
- try{
-  const scope=(window as any).DFL?.findModuleScopeByVar?.(test);
-  return Object.values(scope??{}).find(test)??findModuleExport(test);
- }catch{return undefined}
+ return steamExport(test,findModuleExport);
 }
 export async function installFreeGame(id:number,folder:number|undefined,current:()=>boolean,status:(s:string)=>void,added:()=>void=()=>{}){
  const host=window as any,api=host.SteamClient?.Installs;
